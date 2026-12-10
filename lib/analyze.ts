@@ -269,12 +269,13 @@ export function detectContradictions(text: string): Contradiction[] {
     if (!match) return [];
     return [{ label: feature.label, quote: match.quote, start: match.start }];
   }).sort((left, right) => left.start - right.start);
-  if (simpleQuote && requestedFeatures.length >= 3) {
-    const featureNames = requestedFeatures.map((feature) => feature.label);
+  const extraFeatures = requestedFeatures.filter((feature) => feature.label !== "Website / web app");
+  if (simpleQuote && extraFeatures.length >= 3) {
+    const featureNames = extraFeatures.map((feature) => feature.label);
     add(
       simpleQuote,
-      requestedFeatures[0].quote,
-      `The request pairs "${simpleQuote}" with ${featureNames.length} requested features: ${featureNames.join(", ")}.`,
+      extraFeatures[0].quote,
+      `The request pairs "${simpleQuote}" with ${featureNames.length} extra features: ${featureNames.join(", ")}.`,
     );
   }
 
