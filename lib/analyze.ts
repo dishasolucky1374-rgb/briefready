@@ -1,4 +1,11 @@
 export type Status = "confirmed" | "unclear" | "missing";
+export type ImpactLevel = "High" | "Medium" | "Low";
+
+export type Contradiction = {
+  a: string;
+  b: string;
+  reason: string;
+};
 
 export type Item = {
   label: string;
@@ -7,6 +14,9 @@ export type Item = {
   why?: string;
   weight: number;
   verified?: boolean;
+  impact?: ImpactLevel;
+  impactWeight?: 1 | 2 | 3;
+  impactReason?: string;
 };
 
 export type RiskRow = {
@@ -19,8 +29,15 @@ export type RiskRow = {
 
 export type Result = {
   items: Item[];
+  contradictions: Contradiction[];
   verification: { verified: number; total: number };
-  risk: { percent: number; band: "Low" | "Medium" | "High"; rows: RiskRow[] };
+  risk: {
+    percent: number;
+    basePercent: number;
+    contradictionPenalty: number;
+    band: "Low" | "Medium" | "High";
+    rows: RiskRow[];
+  };
   brief: string;
   checklist: string[];
   questions: { text: string; unlocks: string }[];
@@ -123,13 +140,158 @@ const STATUS_SCORE: Record<Status, number> = {
   missing: 1,
 };
 
+const IMPACT_REASONS: Record<string, string> = {
+  "Payment provider": "Affects currencies, refunds and checkout design.",
+  "Admin dashboard features": "Affects the data model and user roles.",
+  "Number of pages": "Affects navigation and content volume.",
+  Deadline: "Affects what can fit in scope.",
+  "Who provides content": "Affects the content timeline.",
+  "Visual style": "Affects the design direction.",
+  "Definition of done": "Defines acceptance criteria.",
+  Payments: "Affects checkout, refunds and currencies.",
+  "Admin dashboard": "Affects data access and user roles.",
+  Login: "Affects account access and user roles.",
+  "Website / web app": "Affects the core project scope.",
+  Blog: "Affects the content structure and publishing workflow.",
+  "Online shop": "Affects product, checkout and order flows.",
+  "Contact form": "Affects how visitors send information.",
+  Donations: "Affects donation and payment flows.",
+  "Mobile app": "Affects platform scope and delivery effort.",
+};
+
+const QUESTION_UNLOCKS: Record<string, string[]> = {
+  "payment-provider": ["currencies", "refunds", "checkout design"],
+  "dashboard-features": ["data model", "user roles"],
+  pages: ["navigation", "content volume"],
+  deadline: ["what fits in scope"],
+  "content-provider": ["content timeline"],
+  "visual-style": ["design direction"],
+  "definition-of-done": ["acceptance criteria"],
+};
+
 function findQuote(text: string, pattern: RegExp): string | undefined {
   return text.match(pattern)?.[0];
+}
+
+type QuoteMatch = { quote: string; start: number };
+
+function findQuoteMatches(text: string, pattern: RegExp): QuoteMatch[] {
+  const flags = pattern.flags.includes("g") ? pattern.flags : `${pattern.flags}g`;
+  const globalPattern = new RegExp(pattern.source, flags);
+  return [...text.matchAll(globalPattern)].flatMap((match) =>
+    match.index === undefined ? [] : [{ quote: match[0], start: match.index }],
+  );
+}
+
+function findQuotes(text: string, pattern: RegExp): string[] {
+  return findQuoteMatches(text, pattern).map((match) => match.quote);
 }
 
 function verifyQuote(quote: string, original: string): boolean {
   const normalize = (value: string) => value.replace(/\s+/g, " ").trim().toLowerCase();
   return normalize(original).includes(normalize(quote));
+}
+
+function isNegatedMention(text: string, quote: string, quoteStart?: number): boolean {
+  const start = quoteStart ?? text.toLowerCase().indexOf(quote.toLowerCase());
+  if (start < 0) return false;
+  return /\b(?:no|without|not|never)\s+(?:any\s+)?$/i.test(text.slice(Math.max(0, start - 24), start));
+}
+
+function isSeveralMonthsAway(dateQuote: string): boolean {
+  const parsedDate = Date.parse(dateQuote);
+  return Number.isFinite(parsedDate) && parsedDate - Date.now() >= 90 * 24 * 60 * 60 * 1000;
+}
+
+export function detectContradictions(text: string): Contradiction[] {
+  const contradictions: Contradiction[] = [];
+
+  function add(a: string | undefined, b: string | undefined, reason: string) {
+    if (!a || !b || !verifyQuote(a, text) || !verifyQuote(b, text)) return;
+    if (contradictions.some((entry) => entry.a === a && entry.b === b && entry.reason === reason)) return;
+    contradictions.push({ a, b, reason });
+  }
+
+  const singlePageQuotes = findQuotes(text, /\b(?:one[ -]page|single[ -]page)\b/i);
+  const pageFeaturePatterns = [
+    /\blogin\b/i,
+    /\blog\s*in\b/i,
+    /\bsign\s*in\b/i,
+    /\bblog\b/i,
+    /\bshop\b/i,
+    /\bstore\b/i,
+    /\bdashboard\b/i,
+  ];
+  for (const pageQuote of singlePageQuotes) {
+    for (const pattern of pageFeaturePatterns) {
+      for (const feature of findQuoteMatches(text, pattern)) {
+        if (!isNegatedMention(text, feature.quote, feature.start)) {
+          add(pageQuote, feature.quote, "A single-page request may need clarification alongside the separately requested feature.");
+        }
+      }
+    }
+  }
+
+  const urgencyQuotes = findQuotes(text, /\b(?:asap|urgent|quickly)\b/i);
+  const farDurations = findQuotes(
+    text,
+    /\b(?:(?:in|after|within)\s+)?(?:[3-9]|\d{2,}|three|four|five|six|seven|eight|nine|ten|eleven|twelve|several|many)\s+months?\b|\b(?:(?:in|after|within)\s+)?(?:\d+|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve)\s+years?\b/i,
+  );
+  const dateQuotes = findQuotes(
+    text,
+    /\b(?:\d{4}-\d{1,2}-\d{1,2}|\d{1,2}[/-]\d{1,2}[/-]\d{2,4}|(?:Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|Jun(?:e)?|Jul(?:y)?|Aug(?:ust)?|Sep(?:tember)?|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?)\s+\d{1,2}(?:,?\s+\d{4})?|\d{1,2}\s+(?:Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|Jun(?:e)?|Jul(?:y)?|Aug(?:ust)?|Sep(?:tember)?|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?)(?:\s+\d{4})?|(?:Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|Jun(?:e)?|Jul(?:y)?|Aug(?:ust)?|Sep(?:tember)?|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?)\s+\d{4})\b/i,
+  ).filter(isSeveralMonthsAway);
+  for (const urgency of urgencyQuotes) {
+    for (const duration of farDurations) {
+      add(urgency, duration, "The urgent timing conflicts with a delivery duration several months away.");
+    }
+    for (const date of dateQuotes) {
+      add(urgency, date, "The urgent timing conflicts with a delivery date several months away.");
+    }
+  }
+
+  const simpleQuotes = findQuotes(text, /\b(?:simple|minimal)\b/i);
+  const requestedFeatures = FEATURES.flatMap((feature) => {
+    const match = findQuoteMatches(text, feature.pattern).find(
+      (candidate) => !isNegatedMention(text, candidate.quote, candidate.start),
+    );
+    if (!match) return [];
+    return [{ quote: match.quote, start: match.start, end: match.start + match.quote.length }];
+  }).sort((left, right) => left.start - right.start);
+  if (requestedFeatures.length >= 3) {
+    const featureSpan = text.slice(requestedFeatures[0].start, requestedFeatures[2].end);
+    for (const simple of simpleQuotes) {
+      add(simple, featureSpan, "The request asks for a simple or minimal build while listing at least three distinct features.");
+    }
+  }
+
+  const budgetQuotes = findQuotes(text, /\b(?:low budget|no budget)\b/i);
+  const costlyFeaturePatterns = [
+    /\bpayments?\b|\be-?commerce\b|\bshop\b|\bstore\b|\bmobile app(?:lication)?\b/i,
+  ];
+  for (const budget of budgetQuotes) {
+    for (const pattern of costlyFeaturePatterns) {
+      for (const feature of findQuoteMatches(text, pattern)) {
+        if (!isNegatedMention(text, feature.quote, feature.start)) {
+          add(budget, feature.quote, "A low or no budget may conflict with the cost of the requested platform or feature.");
+        }
+      }
+    }
+  }
+
+  const noLoginQuotes = findQuotes(text, /\bno[ -]login\b/i);
+  const accountPatterns = [/\badmin\b/i, /\buser accounts?\b/i];
+  for (const noLogin of noLoginQuotes) {
+    for (const pattern of accountPatterns) {
+      for (const account of findQuoteMatches(text, pattern)) {
+        if (!isNegatedMention(text, account.quote, account.start)) {
+          add(noLogin, account.quote, "The request excludes login while also asking for admin or user accounts.");
+        }
+      }
+    }
+  }
+
+  return contradictions;
 }
 
 function createItem(
@@ -147,10 +309,12 @@ export function analyze(text: string): Result {
   const featureLabels = new Set<string>();
 
   for (const feature of FEATURES) {
-    const quote = findQuote(text, feature.pattern);
-    if (quote) {
+    const match = findQuoteMatches(text, feature.pattern).find(
+      (candidate) => !isNegatedMention(text, candidate.quote, candidate.start),
+    );
+    if (match) {
       featureLabels.add(feature.label);
-      featureItems.push(createItem(feature.label, feature.weight, "confirmed", quote));
+      featureItems.push(createItem(feature.label, feature.weight, "confirmed", match.quote));
     }
   }
 
@@ -176,19 +340,35 @@ export function analyze(text: string): Result {
   });
 
   const items = [...featureItems, ...decisionItems].map((item) => {
-    if (!item.quote) return item;
-    const verified = verifyQuote(item.quote, text);
-    if (item.status === "confirmed" && !verified) {
-      return {
-        ...item,
-        status: "unclear" as const,
-        verified,
-        why: "The quoted text could not be verified in the original request.",
-      };
+    let verifiedItem = item;
+    if (item.quote) {
+      const verified = verifyQuote(item.quote, text);
+      if (item.status === "confirmed" && !verified) {
+        verifiedItem = {
+          ...item,
+          status: "unclear",
+          verified,
+          why: "The quoted text could not be verified against the original request.",
+        };
+      } else {
+        verifiedItem = { ...item, verified };
+      }
     }
-    return { ...item, verified };
+
+    if (verifiedItem.status === "confirmed") return verifiedItem;
+
+    const impactWeight = Math.max(1, Math.min(3, verifiedItem.weight)) as 1 | 2 | 3;
+    const impact: ImpactLevel =
+      impactWeight === 3 ? "High" : impactWeight === 2 ? "Medium" : "Low";
+    return {
+      ...verifiedItem,
+      impactWeight,
+      impact,
+      impactReason: IMPACT_REASONS[verifiedItem.label] ?? "Affects the project scope and planning.",
+    };
   });
 
+  const contradictions = detectContradictions(text);
   const quotedItems = items.filter((item) => item.quote);
   const weightTotal = items.reduce((sum, item) => sum + item.weight, 0);
   const riskRows = items.map((item) => ({
@@ -198,9 +378,11 @@ export function analyze(text: string): Result {
     score: STATUS_SCORE[item.status],
     contribution: item.weight * STATUS_SCORE[item.status],
   }));
-  const riskPercent = weightTotal
+  const basePercent = weightTotal
     ? Math.round((riskRows.reduce((sum, row) => sum + row.contribution, 0) / weightTotal) * 100)
     : 0;
+  const contradictionPenalty = contradictions.length * 5;
+  const riskPercent = Math.min(100, basePercent + contradictionPenalty);
   const band = riskPercent < 25 ? "Low" : riskPercent <= 60 ? "Medium" : "High";
 
   const verifiedConfirmed = items.filter(
@@ -223,22 +405,20 @@ export function analyze(text: string): Result {
       : ["- Nothing else identified."]),
   ].join("\n");
   const checklist = [
-    ...verifiedConfirmed.map((item) => `[ ] Confirm ${item.label}: "${item.quote}"`),
-    ...unresolvedItems.map((item) => `[ ] To be confirmed: ${item.label}`),
+    ...verifiedConfirmed.map((item) => `Deliver: ${item.label}`),
+    ...unresolvedItems.map((item) => `Confirm with client: ${item.label}`),
   ];
 
   const questions = activeDecisions
     .map((decision, index) => {
-      const item = decisionItems[index];
-      if (item.status === "confirmed") return null;
-      const unlockedDecisions = decision.unblocks
-        .map((id) => DECISIONS.find((candidate) => candidate.id === id))
-        .filter((candidate): candidate is Rule =>
-          Boolean(candidate && activeDecisions.some((active) => active.id === candidate.id)),
-        );
+      const item = items.find((candidate) => candidate.label === decision.label);
+      if (!item || item.status === "confirmed") return null;
+      const unblockedDecisionCount = decision.unblocks.filter((id) =>
+        activeDecisions.some((active) => active.id === id),
+      ).length;
       return {
-        question: { text: decision.prompt, unlocks: unlockedDecisions.map((entry) => entry.label).join(", ") || "Project planning" },
-        priority: decision.weight * 10 + unlockedDecisions.length,
+        question: { text: decision.prompt, unlocks: QUESTION_UNLOCKS[decision.id]?.join(", ") ?? "" },
+        priority: (item.impactWeight ?? item.weight) * 10 + unblockedDecisionCount,
         index,
       };
     })
@@ -248,11 +428,12 @@ export function analyze(text: string): Result {
 
   return {
     items,
+    contradictions,
     verification: {
       verified: quotedItems.filter((item) => item.verified === true).length,
       total: quotedItems.length,
     },
-    risk: { percent: riskPercent, band, rows: riskRows },
+    risk: { percent: riskPercent, basePercent, contradictionPenalty, band, rows: riskRows },
     brief,
     checklist,
     questions,

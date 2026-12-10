@@ -1,41 +1,27 @@
 "use client";
 
-import { FormEvent, useState } from "react";
+import { FormEvent, RefObject, useEffect, useRef, useState } from "react";
 import type { Item, Result } from "@/lib/analyze";
 import { samples } from "@/lib/samples";
 
-function highlightedText(text: string, items: Item[]) {
-  const ranges = items
-    .flatMap((item) => {
-      if (!item.quote) return [];
-      const start = text.toLowerCase().indexOf(item.quote.toLowerCase());
-      return start < 0 ? [] : [{ start, end: start + item.quote.length }];
-    })
-    .sort((left, right) => left.start - right.start || left.end - right.end);
-
-  const merged: { start: number; end: number }[] = [];
-  for (const range of ranges) {
-    const previous = merged[merged.length - 1];
-    if (previous && range.start <= previous.end) {
-      previous.end = Math.max(previous.end, range.end);
-    } else {
-      merged.push({ ...range });
-    }
-  }
-
-  const parts: React.ReactNode[] = [];
-  let cursor = 0;
-  for (const range of merged) {
-    if (range.start > cursor) parts.push(text.slice(cursor, range.start));
-    parts.push(
-      <mark className="quote-highlight" key={`${range.start}-${range.end}`}>
-        {text.slice(range.start, range.end)}
-      </mark>,
-    );
-    cursor = range.end;
-  }
-  if (cursor < text.length) parts.push(text.slice(cursor));
-  return parts;
+function highlightedText(
+  text: string,
+  quote: string | null,
+  quoteRef: RefObject<HTMLElement | null>,
+) {
+  if (!quote) return text;
+  const start = text.toLowerCase().indexOf(quote.toLowerCase());
+  if (start < 0) return text;
+  const end = start + quote.length;
+  return (
+    <>
+      {text.slice(0, start)}
+      <mark className="quote-highlight quote-highlight-active" ref={quoteRef}>
+        {text.slice(start, end)}
+      </mark>
+      {text.slice(end)}
+    </>
+  );
 }
 
 function CopyButton({ value }: { value: string }) {
@@ -71,11 +57,24 @@ export default function Home() {
   const [requestText, setRequestText] = useState("");
   const [original, setOriginal] = useState("");
   const [result, setResult] = useState<Result | null>(null);
+  const [activeItemId, setActiveItemId] = useState<string | null>(null);
+  const [activeQuote, setActiveQuote] = useState<string | null>(null);
   const [brief, setBrief] = useState("");
   const [checklist, setChecklist] = useState("");
   const [questions, setQuestions] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
+  const sourcePanelRef = useRef<HTMLElement | null>(null);
+  const activeQuoteRef = useRef<HTMLElement | null>(null);
+
+  useEffect(() => {
+    if (activeItemId) {
+      (activeQuoteRef.current ?? sourcePanelRef.current)?.scrollIntoView({
+        behavior: "smooth",
+        block: "center",
+      });
+    }
+  }, [activeItemId, activeQuote]);
 
   async function analyse(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -99,9 +98,13 @@ export default function Home() {
       const nextResult = data as Result;
       setResult(nextResult);
       setOriginal(requestText);
+      setActiveItemId(null);
+      setActiveQuote(null);
       setBrief(nextResult.brief);
       setChecklist(nextResult.checklist.join("\n"));
-      setQuestions(nextResult.questions.map((question) => `- ${question.text}\n  Unlocks: ${question.unlocks}`).join("\n\n"));
+      setQuestions(nextResult.questions.map((question) =>
+        `- ${question.text}${question.unlocks ? `\n  Unlocks: ${question.unlocks}` : ""}`,
+      ).join("\n\n"));
     } catch {
       setError("We couldn't reach the analyser. Check your connection and try again.");
     } finally {
@@ -177,7 +180,7 @@ export default function Home() {
 
           <div className="results-grid">
             <section className="analysis-column">
-              <article className="panel source-panel">
+              <article className="panel source-panel" ref={sourcePanelRef}>
                 <div className="panel-heading">
                   <div>
                     <p className="panel-kicker">01 / SOURCE</p>
@@ -185,7 +188,7 @@ export default function Home() {
                   </div>
                   <span className="small-tag">Quoted from request</span>
                 </div>
-                <p className="source-text">{highlightedText(original, result.items)}</p>
+                <p className="source-text">{highlightedText(original, activeQuote, activeQuoteRef)}</p>
                 <div className="verification-row">
                   <div className="verification-label"><span aria-hidden="true">⌁</span> Quotes verified</div>
                   <strong>{result.verification.verified} <span>of {result.verification.total}</span></strong>
@@ -197,6 +200,29 @@ export default function Home() {
                   />
                 </div>
               </article>
+
+              {result.contradictions.length > 0 && (
+                <article className="panel contradiction-panel">
+                  <div className="panel-heading">
+                    <div>
+                      <p className="panel-kicker">POSSIBLE CONTRADICTIONS</p>
+                      <h3>Worth a second look</h3>
+                    </div>
+                    <span className="item-count">{result.contradictions.length} found</span>
+                  </div>
+                  <ul className="contradiction-list">
+                    {result.contradictions.map((contradiction, index) => (
+                      <li key={`${contradiction.a}-${contradiction.b}-${index}`}>
+                        <div className="contradiction-quotes">
+                          <blockquote><span>QUOTE A</span>{contradiction.a}</blockquote>
+                          <blockquote><span>QUOTE B</span>{contradiction.b}</blockquote>
+                        </div>
+                        <p>{contradiction.reason}</p>
+                      </li>
+                    ))}
+                  </ul>
+                </article>
+              )}
 
               <article className="panel risk-panel">
                 <div className="risk-top">
@@ -211,6 +237,9 @@ export default function Home() {
                 <details className="formula-details">
                   <summary>How is this calculated?</summary>
                   <p>Weighted average: confirmed items score 0, unclear items 0.5, and missing items 1. Each score is multiplied by its weight, divided by total weight, then converted to a percentage.</p>
+                  <p>
+                    Base risk {result.risk.basePercent}% + contradiction penalty {result.risk.contradictionPenalty} points = {result.risk.percent}% (capped at 100). Each possible contradiction adds 5 points.
+                  </p>
                   <ul>
                     {result.risk.rows.map((row) => (
                       <li key={row.label}>
@@ -233,22 +262,47 @@ export default function Home() {
                 <ul className="item-list">
                   {result.items.map((item, index) => {
                     const status = statusLabel(item.status);
+                    const itemId = `${item.label}-${index}`;
                     return (
-                      <li className="item-row" key={`${item.label}-${index}`}>
-                        <div className="item-title-row">
-                          <h4>{item.label}</h4>
-                          <span className={`status-badge ${item.status}`}>
-                            <span aria-hidden="true">{status.icon}</span> {status.word}
+                      <li className="item-row" key={itemId}>
+                        <button
+                          aria-pressed={activeItemId === itemId}
+                          className={`item-select-button${activeItemId === itemId ? " selected" : ""}`}
+                          onClick={() => {
+                            if (activeItemId === itemId) {
+                              setActiveItemId(null);
+                              setActiveQuote(null);
+                            } else {
+                              setActiveItemId(itemId);
+                              setActiveQuote(item.quote ?? null);
+                            }
+                          }}
+                          type="button"
+                        >
+                          <span className="item-title-row">
+                            <span className="item-name">{item.label}</span>
+                            <span className={`status-badge ${item.status}`}>
+                              <span aria-hidden="true">{status.icon}</span> {status.word}
+                            </span>
                           </span>
-                        </div>
-                        {item.quote && <blockquote>&ldquo;{item.quote}&rdquo;</blockquote>}
-                        {item.why && <p className="item-why">{item.why}</p>}
-                        {item.status === "missing" && <p className="item-why">To be confirmed with the client.</p>}
-                        {item.status === "confirmed" && item.verified && <p className="item-why verified-note">✓ Exact quote verified</p>}
+                          {item.quote && <span className="item-quote">&ldquo;{item.quote}&rdquo;</span>}
+                          {item.why && <span className="item-why">{item.why}</span>}
+                          {item.status === "missing" && <span className="item-why">To be confirmed with the client.</span>}
+                          {item.status === "confirmed" && item.verified && <span className="item-why verified-note">✓ Exact quote verified</span>}
+                          {item.status !== "confirmed" && (
+                            <span className="impact-row">
+                              <span className={`impact-badge impact-${item.impact?.toLowerCase()}`}>
+                                Impact: {item.impact} ({item.impactWeight})
+                              </span>
+                              <span className="impact-reason">{item.impactReason}</span>
+                            </span>
+                          )}
+                        </button>
                       </li>
                     );
                   })}
                 </ul>
+                <p className="impact-note">Impact levels are suggestions for review, not predictions.</p>
               </article>
             </section>
 
