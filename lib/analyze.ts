@@ -183,10 +183,6 @@ function findQuoteMatches(text: string, pattern: RegExp): QuoteMatch[] {
   );
 }
 
-function findQuotes(text: string, pattern: RegExp): string[] {
-  return findQuoteMatches(text, pattern).map((match) => match.quote);
-}
-
 function verifyQuote(quote: string, original: string): boolean {
   const normalize = (value: string) => value.replace(/\s+/g, " ").trim().toLowerCase();
   return normalize(original).includes(normalize(quote));
@@ -212,7 +208,7 @@ export function detectContradictions(text: string): Contradiction[] {
     contradictions.push({ a, b, reason });
   }
 
-  const singlePageQuotes = findQuotes(text, /\b(?:one[ -]page|single[ -]page)\b/i);
+  const singlePageQuote = findQuote(text, /\b(?:one[ -]page|single[ -]page)\b/i);
   const pageFeaturePatterns = [
     /\blogin\b/i,
     /\blog\s*in\b/i,
@@ -222,73 +218,91 @@ export function detectContradictions(text: string): Contradiction[] {
     /\bstore\b/i,
     /\bdashboard\b/i,
   ];
-  for (const pageQuote of singlePageQuotes) {
-    for (const pattern of pageFeaturePatterns) {
-      for (const feature of findQuoteMatches(text, pattern)) {
-        if (!isNegatedMention(text, feature.quote, feature.start)) {
-          add(pageQuote, feature.quote, "A single-page request may need clarification alongside the separately requested feature.");
-        }
-      }
-    }
+  const pageFeatures = pageFeaturePatterns
+    .flatMap((pattern) => findQuoteMatches(text, pattern))
+    .filter((feature) => !isNegatedMention(text, feature.quote, feature.start))
+    .sort((left, right) => left.start - right.start);
+  if (singlePageQuote && pageFeatures.length) {
+    const firstFeature = pageFeatures[0].quote;
+    const otherFeatures = pageFeatures
+      .map((feature) => feature.quote)
+      .filter((feature, index, features) =>
+        feature.toLowerCase() !== firstFeature.toLowerCase()
+        && features.findIndex((other) => other.toLowerCase() === feature.toLowerCase()) === index,
+      );
+    const otherFeaturesText = otherFeatures.length
+      ? ` Also conflicts with: ${otherFeatures.join(", ")}.`
+      : "";
+    add(
+      singlePageQuote,
+      firstFeature,
+      `A single-page request may need clarification alongside the separately requested feature.${otherFeaturesText}`,
+    );
   }
 
-  const urgencyQuotes = findQuotes(text, /\b(?:asap|urgent|quickly)\b/i);
-  const farDurations = findQuotes(
+  const urgency = findQuoteMatches(text, /\b(?:asap|urgent|quickly)\b/i)[0];
+  const farDurations = findQuoteMatches(
     text,
     /\b(?:(?:in|after|within)\s+)?(?:[3-9]|\d{2,}|three|four|five|six|seven|eight|nine|ten|eleven|twelve|several|many)\s+months?\b|\b(?:(?:in|after|within)\s+)?(?:\d+|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve)\s+years?\b/i,
   );
-  const dateQuotes = findQuotes(
+  const farDates = findQuoteMatches(
     text,
     /\b(?:\d{4}-\d{1,2}-\d{1,2}|\d{1,2}[/-]\d{1,2}[/-]\d{2,4}|(?:Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|Jun(?:e)?|Jul(?:y)?|Aug(?:ust)?|Sep(?:tember)?|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?)\s+\d{1,2}(?:,?\s+\d{4})?|\d{1,2}\s+(?:Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|Jun(?:e)?|Jul(?:y)?|Aug(?:ust)?|Sep(?:tember)?|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?)(?:\s+\d{4})?|(?:Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|Jun(?:e)?|Jul(?:y)?|Aug(?:ust)?|Sep(?:tember)?|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?)\s+\d{4})\b/i,
-  ).filter(isSeveralMonthsAway);
-  for (const urgency of urgencyQuotes) {
-    for (const duration of farDurations) {
-      add(urgency, duration, "The urgent timing conflicts with a delivery duration several months away.");
-    }
-    for (const date of dateQuotes) {
-      add(urgency, date, "The urgent timing conflicts with a delivery date several months away.");
-    }
+  ).filter((date) => isSeveralMonthsAway(date.quote));
+  const farDurationOrDate = [...farDurations, ...farDates].sort((left, right) => left.start - right.start)[0];
+  if (urgency && farDurationOrDate) {
+    const isDuration = farDurations.some((duration) => duration.start === farDurationOrDate.start);
+    add(
+      urgency.quote,
+      farDurationOrDate.quote,
+      isDuration
+        ? "The urgent timing conflicts with a delivery duration several months away."
+        : "The urgent timing conflicts with a delivery date several months away.",
+    );
   }
 
-  const simpleQuotes = findQuotes(text, /\b(?:simple|minimal)\b/i);
+  const simpleQuote = findQuote(text, /\b(?:simple|minimal)\b/i);
   const requestedFeatures = FEATURES.flatMap((feature) => {
     const match = findQuoteMatches(text, feature.pattern).find(
       (candidate) => !isNegatedMention(text, candidate.quote, candidate.start),
     );
     if (!match) return [];
-    return [{ quote: match.quote, start: match.start, end: match.start + match.quote.length }];
+    return [{ label: feature.label, quote: match.quote, start: match.start }];
   }).sort((left, right) => left.start - right.start);
-  if (requestedFeatures.length >= 3) {
-    const featureSpan = text.slice(requestedFeatures[0].start, requestedFeatures[2].end);
-    for (const simple of simpleQuotes) {
-      add(simple, featureSpan, "The request asks for a simple or minimal build while listing at least three distinct features.");
-    }
+  if (simpleQuote && requestedFeatures.length >= 3) {
+    const featureNames = requestedFeatures.map((feature) => feature.label);
+    add(
+      simpleQuote,
+      requestedFeatures[0].quote,
+      `The request pairs "${simpleQuote}" with ${featureNames.length} requested features: ${featureNames.join(", ")}.`,
+    );
   }
 
-  const budgetQuotes = findQuotes(text, /\b(?:low budget|no budget)\b/i);
-  const costlyFeaturePatterns = [
+  const budgetQuote = findQuote(text, /\b(?:low budget|no budget)\b/i);
+  const costlyFeatures = findQuoteMatches(
+    text,
     /\bpayments?\b|\be-?commerce\b|\bshop\b|\bstore\b|\bmobile app(?:lication)?\b/i,
-  ];
-  for (const budget of budgetQuotes) {
-    for (const pattern of costlyFeaturePatterns) {
-      for (const feature of findQuoteMatches(text, pattern)) {
-        if (!isNegatedMention(text, feature.quote, feature.start)) {
-          add(budget, feature.quote, "A low or no budget may conflict with the cost of the requested platform or feature.");
-        }
-      }
-    }
+  ).filter((feature) => !isNegatedMention(text, feature.quote, feature.start));
+  if (budgetQuote && costlyFeatures.length) {
+    add(
+      budgetQuote,
+      costlyFeatures[0].quote,
+      "A low or no budget may conflict with the cost of the requested platform or feature.",
+    );
   }
 
-  const noLoginQuotes = findQuotes(text, /\bno[ -]login\b/i);
+  const noLoginQuote = findQuote(text, /\bno[ -]login\b/i);
   const accountPatterns = [/\badmin\b/i, /\buser accounts?\b/i];
-  for (const noLogin of noLoginQuotes) {
-    for (const pattern of accountPatterns) {
-      for (const account of findQuoteMatches(text, pattern)) {
-        if (!isNegatedMention(text, account.quote, account.start)) {
-          add(noLogin, account.quote, "The request excludes login while also asking for admin or user accounts.");
-        }
-      }
-    }
+  const accountFeatures = accountPatterns
+    .flatMap((pattern) => findQuoteMatches(text, pattern))
+    .filter((account) => !isNegatedMention(text, account.quote, account.start))
+    .sort((left, right) => left.start - right.start);
+  if (noLoginQuote && accountFeatures.length) {
+    add(
+      noLoginQuote,
+      accountFeatures[0].quote,
+      "The request excludes login while also asking for admin or user accounts.",
+    );
   }
 
   return contradictions;
