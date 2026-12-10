@@ -56,14 +56,22 @@ type Rule = {
 
 const FEATURES = [
   { label: "Website / web app", weight: 3, pattern: /\b(?:website|web\s+app(?:lication)?)\b/i },
-  { label: "Payments", weight: 3, pattern: /\b(?:payments?|payment processing|checkout)\b/i },
+  { label: "Payments", weight: 3, pattern: /\b(?:payments?|payment processing|online payments?|checkout|pay online|upi)\b/i },
   { label: "Admin dashboard", weight: 3, pattern: /\b(?:admin(?:istrator)? dashboard|admin panel|dashboard)\b/i },
   { label: "Login", weight: 2, pattern: /\b(?:login|log\s*in|sign\s*in|authentication)\b/i },
   { label: "Blog", weight: 1, pattern: /\bblog\b/i },
   { label: "Online shop", weight: 3, pattern: /\b(?:online shop|online store|e-?commerce)\b/i },
   { label: "Contact form", weight: 1, pattern: /\bcontact form\b/i },
-  { label: "Donations", weight: 2, pattern: /\bdonations?\b/i },
+  { label: "Donations", weight: 2, pattern: /\b(?:donations?|donate|accept donations|give money)\b/i },
   { label: "Mobile app", weight: 3, pattern: /\bmobile app(?:lication)?\b/i },
+  { label: "Mobile-friendly layout", weight: 2, pattern: /\b(?:mobile[- ]friendly|mobile[- ]responsive|responsive (?:design|layout)|works on phones)\b/i },
+  { label: "SEO", weight: 2, pattern: /\b(?:seo|search engine optimization)\b/i },
+  { label: "Multilingual site", weight: 2, pattern: /\b(?:multi[- ]?lingual|multiple languages|language switcher)\b/i },
+  { label: "Newsletter signup", weight: 1, pattern: /\bnewsletter\s+(?:sign[ -]?up|signup|subscription)\b|\bsign[ -]?up\s+for\s+(?:the\s+)?newsletter\b|\bsubscribe\s+to\s+(?:the\s+)?newsletter\b/i },
+  { label: "Image gallery", weight: 1, pattern: /\b(?:image|photo) gallery\b|\bgallery of (?:images|photos)\b/i },
+  { label: "Booking / appointments", weight: 2, pattern: /\b(?:booking|bookings|booking system|appointments?|appointment scheduling)\b/i },
+  { label: "Chat widget", weight: 1, pattern: /\b(?:chat widget|live chat)\b/i },
+  { label: "Social media links", weight: 1, pattern: /\bsocial (?:media )?links?\b/i },
 ];
 
 const DECISIONS: Rule[] = [
@@ -82,7 +90,7 @@ const DECISIONS: Rule[] = [
     label: "Admin dashboard features",
     weight: 2,
     stated: /\b(?:admin dashboard|admin panel|dashboard)\b.{0,100}\b(?:manage|view|edit|update|approve|track|export|delete)\b|\b(?:manage|view|edit|update|approve|track|export|delete)\b.{0,100}\b(?:admin dashboard|admin panel|dashboard)\b/i,
-    vague: /\b(?:basic|simple|standard|usual)\s+(?:admin\s+)?dashboard\b/i,
+    vague: /\b(?:basic|simple|standard|usual)\s+(?:admin\s+)?dashboard\b|\b(?:dashboard|admin panel)\s*(?:and )?etc\b/i,
     active: (features) => features.has("Admin dashboard"),
     prompt: "Which records or actions should the admin dashboard include?",
     unblocks: ["definition-of-done"],
@@ -101,7 +109,7 @@ const DECISIONS: Rule[] = [
     label: "Deadline",
     weight: 3,
     stated: /\b(?:by|before|due(?:\s+date)?(?:\s+is)?|deadline(?:\s+is)?|launch(?:ing)?\s+on)\s+(?:\d{4}-\d{1,2}-\d{1,2}|\d{1,2}[/-]\d{1,2}(?:[/-]\d{2,4})?|\d{1,2}\s+(?:Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|Jun(?:e)?|Jul(?:y)?|Aug(?:ust)?|Sep(?:tember)?|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?)(?:\s+\d{4})?|(?:Mon(?:day)?|Tue(?:sday)?|Wed(?:nesday)?|Thu(?:rsday)?|Fri(?:day)?|Sat(?:urday)?|Sun(?:day)?)(?:\s+\d{1,2})?|(?:\d+|one|two|three|four|five|six|seven|eight|nine|ten)\s+(?:days?|weeks?|months?))\b/i,
-    vague: /\b(?:asap|soon|quickly|as soon as possible|when possible)\b/i,
+    vague: /\b(?:asap|soon|quickly|fast|as soon as possible|when possible)\b/i,
     prompt: "What is the target delivery date?",
     unblocks: ["pages", "content-provider", "visual-style", "definition-of-done"],
   },
@@ -119,7 +127,7 @@ const DECISIONS: Rule[] = [
     label: "Visual style",
     weight: 1,
     stated: /\b(?:existing|brand)\s+(?:brand\s+)?(?:style|design|guidelines|identity)\b|\b(?:match|follow|use)\s+(?:the\s+)?[\w-]{2,24}\s+(?:website|brand|visual style)\b|\b(?:blue|red|green|black|white|purple|orange|yellow)\s+(?:and|&)\s+(?:blue|red|green|black|white|purple|orange|yellow)\b/i,
-    vague: /\b(?:modern|simple|clean|minimal|professional)\b/i,
+    vague: /\b(?:modern|simple|clean|minimal|professional|good-looking|eye-catching|premium)\b|\bsomething like\b/i,
     prompt: "What visual style, reference, or brand guidelines should be followed?",
     unblocks: ["pages"],
   },
@@ -128,7 +136,7 @@ const DECISIONS: Rule[] = [
     label: "Definition of done",
     weight: 3,
     stated: /\b(?:done when|complete when|success means|acceptance criteria|definition of done|launch when)\b.{0,100}/i,
-    vague: /\b(?:high quality|works well|user friendly|make it great)\b/i,
+    vague: /\b(?:high quality|works well|user friendly|make it great|etc)\b/i,
     prompt: "What specific outcomes or acceptance criteria will define success?",
     unblocks: [],
   },
@@ -157,6 +165,14 @@ const IMPACT_REASONS: Record<string, string> = {
   "Contact form": "Affects how visitors send information.",
   Donations: "Affects donation and payment flows.",
   "Mobile app": "Affects platform scope and delivery effort.",
+  "Mobile-friendly layout": "Affects layout and device testing.",
+  SEO: "Affects search visibility and page metadata.",
+  "Multilingual site": "Affects content and language handling.",
+  "Newsletter signup": "Affects subscriber data and email integration.",
+  "Image gallery": "Affects image presentation and content.",
+  "Booking / appointments": "Affects scheduling and availability.",
+  "Chat widget": "Affects visitor support and chat integration.",
+  "Social media links": "Affects visitor links to social profiles.",
 };
 
 const QUESTION_UNLOCKS: Record<string, string[]> = {
@@ -175,15 +191,26 @@ function findQuote(text: string, pattern: RegExp): string | undefined {
 
 type QuoteMatch = { quote: string; start: number };
 
-function findQuoteMatches(text: string, pattern: RegExp): QuoteMatch[] {
+function findQuoteMatch(
+  text: string,
+  pattern: RegExp,
+  accept: (match: QuoteMatch) => boolean = () => true,
+): QuoteMatch | undefined {
   const flags = pattern.flags.includes("g") ? pattern.flags : `${pattern.flags}g`;
   const globalPattern = new RegExp(pattern.source, flags);
-  return [...text.matchAll(globalPattern)].flatMap((match) =>
-    match.index === undefined ? [] : [{ quote: match[0], start: match.index }],
-  );
+  let match: RegExpExecArray | null;
+  while ((match = globalPattern.exec(text)) !== null) {
+    if (match.index !== undefined) {
+      const quoteMatch = { quote: match[0], start: match.index };
+      if (accept(quoteMatch)) return quoteMatch;
+    }
+    if (match[0].length === 0) globalPattern.lastIndex += 1;
+  }
+  return undefined;
 }
 
 function verifyQuote(quote: string, original: string): boolean {
+  if (original.includes(quote)) return true;
   const normalize = (value: string) => value.replace(/\s+/g, " ").trim().toLowerCase();
   return normalize(original).includes(normalize(quote));
 }
@@ -191,7 +218,9 @@ function verifyQuote(quote: string, original: string): boolean {
 function isNegatedMention(text: string, quote: string, quoteStart?: number): boolean {
   const start = quoteStart ?? text.toLowerCase().indexOf(quote.toLowerCase());
   if (start < 0) return false;
-  return /\b(?:no|without|not|never)\s+(?:any\s+)?$/i.test(text.slice(Math.max(0, start - 24), start));
+  return /\b(?:no|without|not|never|don['’]t\s+need|do\s+not\s+need)\b(?:[\s,]+[\p{L}\p{N}_'-]+){0,3}[\s,]*$/iu.test(
+    text.slice(Math.max(0, start - 80), start),
+  );
 }
 
 function isSeveralMonthsAway(dateQuote: string): boolean {
@@ -200,6 +229,7 @@ function isSeveralMonthsAway(dateQuote: string): boolean {
 }
 
 export function detectContradictions(text: string): Contradiction[] {
+  if (typeof text !== "string") text = "";
   const contradictions: Contradiction[] = [];
 
   function add(a: string | undefined, b: string | undefined, reason: string) {
@@ -219,8 +249,10 @@ export function detectContradictions(text: string): Contradiction[] {
     /\bdashboard\b/i,
   ];
   const pageFeatures = pageFeaturePatterns
-    .flatMap((pattern) => findQuoteMatches(text, pattern))
-    .filter((feature) => !isNegatedMention(text, feature.quote, feature.start))
+    .map((pattern) => findQuoteMatch(text, pattern, (feature) =>
+      !isNegatedMention(text, feature.quote, feature.start),
+    ))
+    .filter((feature): feature is QuoteMatch => feature !== undefined)
     .sort((left, right) => left.start - right.start);
   if (singlePageQuote && pageFeatures.length) {
     const firstFeature = pageFeatures[0].quote;
@@ -240,18 +272,21 @@ export function detectContradictions(text: string): Contradiction[] {
     );
   }
 
-  const urgency = findQuoteMatches(text, /\b(?:asap|urgent|quickly)\b/i)[0];
-  const farDurations = findQuoteMatches(
+  const urgency = findQuoteMatch(text, /\b(?:asap|urgent|quickly|fast|soon|as soon as possible)\b/i);
+  const farDuration = findQuoteMatch(
     text,
     /\b(?:(?:in|after|within)\s+)?(?:[3-9]|\d{2,}|three|four|five|six|seven|eight|nine|ten|eleven|twelve|several|many)\s+months?\b|\b(?:(?:in|after|within)\s+)?(?:\d+|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve)\s+years?\b/i,
   );
-  const farDates = findQuoteMatches(
+  const farDate = findQuoteMatch(
     text,
     /\b(?:\d{4}-\d{1,2}-\d{1,2}|\d{1,2}[/-]\d{1,2}[/-]\d{2,4}|(?:Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|Jun(?:e)?|Jul(?:y)?|Aug(?:ust)?|Sep(?:tember)?|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?)\s+\d{1,2}(?:,?\s+\d{4})?|\d{1,2}\s+(?:Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|Jun(?:e)?|Jul(?:y)?|Aug(?:ust)?|Sep(?:tember)?|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?)(?:\s+\d{4})?|(?:Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|Jun(?:e)?|Jul(?:y)?|Aug(?:ust)?|Sep(?:tember)?|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?)\s+\d{4})\b/i,
-  ).filter((date) => isSeveralMonthsAway(date.quote));
-  const farDurationOrDate = [...farDurations, ...farDates].sort((left, right) => left.start - right.start)[0];
+    (date) => isSeveralMonthsAway(date.quote),
+  );
+  const farDurationOrDate = [farDuration, farDate]
+    .filter((entry): entry is QuoteMatch => entry !== undefined)
+    .sort((left, right) => left.start - right.start)[0];
   if (urgency && farDurationOrDate) {
-    const isDuration = farDurations.some((duration) => duration.start === farDurationOrDate.start);
+    const isDuration = farDuration?.start === farDurationOrDate.start;
     add(
       urgency.quote,
       farDurationOrDate.quote,
@@ -263,8 +298,8 @@ export function detectContradictions(text: string): Contradiction[] {
 
   const simpleQuote = findQuote(text, /\b(?:simple|minimal)\b/i);
   const requestedFeatures = FEATURES.flatMap((feature) => {
-    const match = findQuoteMatches(text, feature.pattern).find(
-      (candidate) => !isNegatedMention(text, candidate.quote, candidate.start),
+    const match = findQuoteMatch(text, feature.pattern, (candidate) =>
+      !isNegatedMention(text, candidate.quote, candidate.start),
     );
     if (!match) return [];
     return [{ label: feature.label, quote: match.quote, start: match.start }];
@@ -280,14 +315,15 @@ export function detectContradictions(text: string): Contradiction[] {
   }
 
   const budgetQuote = findQuote(text, /\b(?:low budget|no budget)\b/i);
-  const costlyFeatures = findQuoteMatches(
+  const costlyFeature = findQuoteMatch(
     text,
     /\bpayments?\b|\be-?commerce\b|\bshop\b|\bstore\b|\bmobile app(?:lication)?\b/i,
-  ).filter((feature) => !isNegatedMention(text, feature.quote, feature.start));
-  if (budgetQuote && costlyFeatures.length) {
+    (feature) => !isNegatedMention(text, feature.quote, feature.start),
+  );
+  if (budgetQuote && costlyFeature) {
     add(
       budgetQuote,
-      costlyFeatures[0].quote,
+      costlyFeature.quote,
       "A low or no budget may conflict with the cost of the requested platform or feature.",
     );
   }
@@ -295,8 +331,10 @@ export function detectContradictions(text: string): Contradiction[] {
   const noLoginQuote = findQuote(text, /\bno[ -]login\b/i);
   const accountPatterns = [/\badmin\b/i, /\buser accounts?\b/i];
   const accountFeatures = accountPatterns
-    .flatMap((pattern) => findQuoteMatches(text, pattern))
-    .filter((account) => !isNegatedMention(text, account.quote, account.start))
+    .map((pattern) => findQuoteMatch(text, pattern, (account) =>
+      !isNegatedMention(text, account.quote, account.start),
+    ))
+    .filter((account): account is QuoteMatch => account !== undefined)
     .sort((left, right) => left.start - right.start);
   if (noLoginQuote && accountFeatures.length) {
     add(
@@ -320,12 +358,13 @@ function createItem(
 }
 
 export function analyze(text: string): Result {
+  if (typeof text !== "string") text = "";
   const featureItems: Item[] = [];
   const featureLabels = new Set<string>();
 
   for (const feature of FEATURES) {
-    const match = findQuoteMatches(text, feature.pattern).find(
-      (candidate) => !isNegatedMention(text, candidate.quote, candidate.start),
+    const match = findQuoteMatch(text, feature.pattern, (candidate) =>
+      !isNegatedMention(text, candidate.quote, candidate.start),
     );
     if (match) {
       featureLabels.add(feature.label);
@@ -358,12 +397,13 @@ export function analyze(text: string): Result {
     let verifiedItem = item;
     if (item.quote) {
       const verified = verifyQuote(item.quote, text);
-      if (item.status === "confirmed" && !verified) {
+      if (!verified) {
         verifiedItem = {
           ...item,
-          status: "unclear",
+          status: "missing",
+          quote: undefined,
           verified,
-          why: "The quoted text could not be verified against the original request.",
+          why: undefined,
         };
       } else {
         verifiedItem = { ...item, verified };
@@ -386,12 +426,13 @@ export function analyze(text: string): Result {
   const contradictions = detectContradictions(text);
   const quotedItems = items.filter((item) => item.quote);
   const weightTotal = items.reduce((sum, item) => sum + item.weight, 0);
+  const unclearScore = contradictions.length ? STATUS_SCORE.unclear : 0.25;
   const riskRows = items.map((item) => ({
     label: item.label,
     status: item.status,
     weight: item.weight,
-    score: STATUS_SCORE[item.status],
-    contribution: item.weight * STATUS_SCORE[item.status],
+    score: item.status === "unclear" ? unclearScore : STATUS_SCORE[item.status],
+    contribution: item.weight * (item.status === "unclear" ? unclearScore : STATUS_SCORE[item.status]),
   }));
   const basePercent = weightTotal
     ? Math.round((riskRows.reduce((sum, row) => sum + row.contribution, 0) / weightTotal) * 100)
