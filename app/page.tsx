@@ -27,13 +27,26 @@ function highlightedText(
 function CopyButton({ value }: { value: string }) {
   const [copied, setCopied] = useState(false);
   const [failed, setFailed] = useState(false);
+  const copiedTimeout = useRef<number | null>(null);
+
+  useEffect(() => () => {
+    if (copiedTimeout.current !== null) {
+      window.clearTimeout(copiedTimeout.current);
+    }
+  }, []);
 
   async function copy() {
     try {
       await navigator.clipboard.writeText(value);
       setCopied(true);
       setFailed(false);
-      window.setTimeout(() => setCopied(false), 1600);
+      if (copiedTimeout.current !== null) {
+        window.clearTimeout(copiedTimeout.current);
+      }
+      copiedTimeout.current = window.setTimeout(() => {
+        setCopied(false);
+        copiedTimeout.current = null;
+      }, 2000);
     } catch {
       setFailed(true);
       setCopied(false);
@@ -42,7 +55,7 @@ function CopyButton({ value }: { value: string }) {
 
   return (
     <button className="copy-button" onClick={copy} type="button">
-      {failed ? "Copy failed" : copied ? "Copied" : "Copy"}
+      {failed ? "Copy failed" : copied ? "Copied!" : "Copy"}
     </button>
   );
 }
@@ -66,6 +79,28 @@ export default function Home() {
   const [error, setError] = useState("");
   const sourcePanelRef = useRef<HTMLElement | null>(null);
   const activeQuoteRef = useRef<HTMLElement | null>(null);
+
+  function startNewRequest() {
+    setRequestText("");
+    setOriginal("");
+    setResult(null);
+    setActiveItemId(null);
+    setActiveQuote(null);
+    setBrief("");
+    setChecklist("");
+    setQuestions("");
+    setError("");
+  }
+
+  function downloadBrief() {
+    const file = new Blob([brief], { type: "text/markdown;charset=utf-8" });
+    const url = URL.createObjectURL(file);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = "BriefReady-brief.md";
+    link.click();
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
 
   useEffect(() => {
     if (activeItemId) {
@@ -130,6 +165,15 @@ export default function Home() {
         </p>
       </section>
 
+      <section className="how-it-works" aria-labelledby="how-it-works-heading">
+        <h2 id="how-it-works-heading">How it works</h2>
+        <ol>
+          <li><span>01</span><strong>Paste</strong><p>Add the client request.</p></li>
+          <li><span>02</span><strong>Review</strong><p>Check scope and gaps.</p></li>
+          <li><span>03</span><strong>Edit and copy</strong><p>Refine your working draft.</p></li>
+        </ol>
+      </section>
+
       <form className="request-card" onSubmit={analyse}>
         <div className="request-header">
           <label htmlFor="request" className="field-label">CLIENT REQUEST</label>
@@ -145,6 +189,7 @@ export default function Home() {
           required
           value={requestText}
         />
+        <p className="confidentiality-note">Please do not paste passwords or confidential client data.</p>
         <div className="request-footer">
           <div className="sample-row">
             <span>Try:</span>
@@ -159,9 +204,14 @@ export default function Home() {
               </button>
             ))}
           </div>
-          <button className="analyse-button" disabled={loading || requestText.trim().length < 5} type="submit">
-            {loading ? <><span className="spinner" /> Analysing</> : <>Analyse request <span aria-hidden="true">↗</span></>}
-          </button>
+          <div className="request-actions">
+            <button className="start-button" disabled={loading} onClick={startNewRequest} type="button">
+              Start a new request
+            </button>
+            <button className="analyse-button" disabled={loading || requestText.trim().length < 5} type="submit">
+              {loading ? <><span className="spinner" /> Analysing</> : <>Analyse request <span aria-hidden="true">↗</span></>}
+            </button>
+          </div>
         </div>
         {error && <p className="error-message" role="alert">{error}</p>}
       </form>
@@ -313,7 +363,12 @@ export default function Home() {
                     <p className="panel-kicker">YOUR WORKING DRAFT</p>
                     <h3>Ready to refine</h3>
                   </div>
-                  <span className="edit-tag">EDITABLE</span>
+                  <div className="draft-actions">
+                    <button className="download-button" onClick={downloadBrief} type="button">
+                      Download brief (.md)
+                    </button>
+                    <span className="edit-tag">EDITABLE</span>
+                  </div>
                 </div>
                 <div className="draft-field">
                   <div className="draft-field-heading">
