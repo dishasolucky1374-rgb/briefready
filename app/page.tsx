@@ -149,6 +149,7 @@ export default function Home() {
 
   return (
     <main className="page-shell">
+      <a className="skip-link" href="#results">Skip to results</a>
       <header className="topbar">
         <a className="brand" href="#" aria-label="BriefReady home">
           <span className="brand-mark">B</span>
@@ -213,11 +214,11 @@ export default function Home() {
             </button>
           </div>
         </div>
-        {error && <p className="error-message" role="alert">{error}</p>}
+        {error && <p className="error-message" role="status" aria-live="polite">{error}</p>}
       </form>
 
       {result && (
-        <section className="results" aria-label="Analysis results">
+        <section className="results" id="results" tabIndex={-1} aria-label="Analysis results" aria-live="polite">
           <div className="results-heading">
             <div>
               <p className="eyebrow"><span className="eyebrow-line" /> YOUR FIRST DRAFT</p>
@@ -280,7 +281,10 @@ export default function Home() {
                     <p className="panel-kicker">02 / SCOPE RISK</p>
                     <h3>How much is still open?</h3>
                   </div>
-                  <span className={`risk-band ${result.risk.band.toLowerCase()}`}>{result.risk.band} risk</span>
+                  <span className={`risk-band ${result.risk.band.toLowerCase()}`}>
+                    <span aria-hidden="true">{result.risk.band.toLowerCase() === "low" ? "✓" : "!"}</span>
+                    {" "}{result.risk.band} risk
+                  </span>
                 </div>
                 <div className="risk-score"><strong>{result.risk.percent}</strong><span>%</span></div>
                 <p className="risk-caption">of the project scope needs clarification</p>
@@ -316,6 +320,7 @@ export default function Home() {
                     return (
                       <li className="item-row" key={itemId}>
                         <button
+                          aria-label={`${item.label}: ${status.word}. Select to show its source in the request.`}
                           aria-pressed={activeItemId === itemId}
                           className={`item-select-button${activeItemId === itemId ? " selected" : ""}`}
                           onClick={() => {

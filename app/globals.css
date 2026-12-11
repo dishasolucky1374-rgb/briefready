@@ -3,7 +3,7 @@
 :root {
   --paper: #f7f6f1;
   --ink: #202b2a;
-  --muted: #78817b;
+  --muted: #59655e;
   --line: #e6e7df;
   --green: #2e6353;
   --green-dark: #234f43;
@@ -39,9 +39,28 @@ button {
 }
 
 button:focus-visible,
-a:focus-visible {
-  outline: 2px solid #639579;
+a:focus-visible,
+input:focus-visible,
+textarea:focus-visible,
+summary:focus-visible {
+  outline: 3px solid #185c42;
   outline-offset: 3px;
+}
+
+.skip-link {
+  position: absolute;
+  top: 8px;
+  left: 8px;
+  z-index: 1;
+  padding: 10px 12px;
+  color: white;
+  background: var(--green-dark);
+  border-radius: 5px;
+  transform: translateY(-150%);
+}
+
+.skip-link:focus {
+  transform: translateY(0);
 }
 
 .page-shell {
@@ -82,7 +101,7 @@ a:focus-visible {
 }
 
 .privacy-note {
-  color: #64726b;
+  color: #536158;
   display: flex;
   align-items: center;
   gap: 8px;
@@ -103,7 +122,7 @@ a:focus-visible {
 
 .eyebrow,
 .panel-kicker {
-  color: #7a857e;
+  color: #5f6b63;
   display: flex;
   align-items: center;
   gap: 9px;
@@ -135,7 +154,7 @@ a:focus-visible {
 
 .intro-copy {
   max-width: 480px;
-  color: #707a74;
+  color: #59655d;
   font-size: 15px;
   line-height: 1.65;
 }
@@ -150,7 +169,7 @@ a:focus-visible {
 
 .how-it-works h2 {
   margin: 0 0 13px;
-  color: #65726b;
+  color: #536158;
   font-size: 11px;
   font-weight: 700;
   letter-spacing: 0.5px;
@@ -173,7 +192,7 @@ a:focus-visible {
 }
 
 .how-it-works li > span {
-  color: #b1785d;
+  color: #875237;
   font-size: 9px;
   font-weight: 700;
 }
@@ -186,7 +205,7 @@ a:focus-visible {
 .how-it-works li p {
   grid-column: 2;
   margin: 4px 0 0;
-  color: #828b84;
+  color: #5c675f;
   font-size: 10px;
   line-height: 1.45;
 }
@@ -217,14 +236,14 @@ a:focus-visible {
 }
 
 .field-label {
-  color: #65726b;
+  color: #536158;
   font-size: 10px;
   font-weight: 700;
   letter-spacing: 1.3px;
 }
 
 .character-count {
-  color: #a0a8a2;
+  color: #5a655d;
   font-size: 11px;
   font-variant-numeric: tabular-nums;
 }
@@ -245,12 +264,12 @@ a:focus-visible {
 }
 
 .request-input::placeholder {
-  color: #a3aaa5;
+  color: #606b63;
 }
 
 .confidentiality-note {
   margin: -9px 0 15px;
-  color: #858f87;
+  color: #59655d;
   font-size: 10px;
   line-height: 1.5;
 }
@@ -267,13 +286,13 @@ a:focus-visible {
   flex-wrap: wrap;
   align-items: center;
   gap: 7px;
-  color: #929b94;
+  color: #5d6860;
   font-size: 11px;
 }
 
 .sample-button,
 .copy-button {
-  color: #627068;
+  color: #536158;
   background: #f4f5f0;
   border: 1px solid #e8ebe4;
   border-radius: 5px;
@@ -438,7 +457,7 @@ a:focus-visible {
 .item-count,
 .edit-tag {
   padding: 5px 8px;
-  color: #728078;
+  color: #536158;
   background: #f3f5ef;
   border-radius: 4px;
   font-size: 9px;
@@ -498,7 +517,7 @@ a:focus-visible {
 .contradiction-quotes blockquote span {
   display: block;
   margin-bottom: 5px;
-  color: #8c958e;
+  color: #5d6860;
   font-size: 8px;
   font-weight: 700;
   letter-spacing: 1px;
@@ -506,7 +525,7 @@ a:focus-visible {
 
 .contradiction-list > li > p {
   margin: 9px 0 0;
-  color: #828b84;
+  color: #59655d;
   font-size: 10px;
   line-height: 1.5;
 }
@@ -517,7 +536,7 @@ a:focus-visible {
 }
 
 .verification-label {
-  color: #758078;
+  color: #59655d;
   display: flex;
   align-items: center;
   gap: 7px;
@@ -535,7 +554,7 @@ a:focus-visible {
 }
 
 .verification-row strong span {
-  color: #99a19b;
+  color: #59655d;
   font-weight: 400;
 }
 
@@ -565,9 +584,9 @@ a:focus-visible {
   font-weight: 700;
 }
 
-.risk-band.low { color: #3d7157; background: #e8f2e9; }
-.risk-band.medium { color: #946a2b; background: #f7f0dc; }
-.risk-band.high { color: #a75242; background: #f8eae4; }
+.risk-band.low { color: #315d46; background: #e8f2e9; }
+.risk-band.medium { color: #74501d; background: #f7f0dc; }
+.risk-band.high { color: #8f3d30; background: #f8eae4; }
 
 .risk-score {
   margin-top: 17px;
@@ -590,7 +609,7 @@ a:focus-visible {
 
 .risk-caption {
   margin: 4px 0 12px;
-  color: #7e8881;
+  color: #59655d;
   font-size: 11px;
 }
 
@@ -600,7 +619,7 @@ a:focus-visible {
 }
 
 .formula-details summary {
-  color: #607066;
+  color: #536158;
   cursor: pointer;
   font-size: 10px;
   font-weight: 700;
@@ -608,7 +627,7 @@ a:focus-visible {
 }
 
 .formula-details > p {
-  color: #7a847d;
+  color: #59655d;
   font-size: 10px;
   line-height: 1.6;
 }
@@ -623,13 +642,13 @@ a:focus-visible {
   display: flex;
   justify-content: space-between;
   padding: 5px 0;
-  color: #647068;
+  color: #536158;
   border-top: 1px solid #f0f1ec;
   font-size: 10px;
 }
 
 .formula-details li small {
-  color: #9aa39c;
+  color: #59655d;
 }
 
 .formula-details li strong {
@@ -689,15 +708,15 @@ a:focus-visible {
   font-weight: 700;
 }
 
-.status-badge.confirmed { color: #386b4d; background: #e8f2e9; }
-.status-badge.unclear { color: #916b2e; background: #f7f0dc; }
-.status-badge.missing { color: #818a83; background: #f0f1ed; }
+.status-badge.confirmed { color: #315d46; background: #e8f2e9; }
+.status-badge.unclear { color: #74501d; background: #f7f0dc; }
+.status-badge.missing { color: #556159; background: #f0f1ed; }
 
 .item-quote {
   display: block;
   margin: 8px 0 0;
   padding-left: 9px;
-  color: #657169;
+  color: #556159;
   border-left: 2px solid #c9dbc9;
   font-size: 11px;
   line-height: 1.55;
@@ -706,13 +725,13 @@ a:focus-visible {
 .item-why {
   display: block;
   margin: 6px 0 0;
-  color: #909992;
+  color: #59655d;
   font-size: 10px;
   line-height: 1.5;
 }
 
 .item-why.verified-note {
-  color: #538164;
+  color: #3d684d;
 }
 
 .impact-row {
@@ -735,14 +754,14 @@ a:focus-visible {
 }
 
 .impact-reason {
-  color: #7d877f;
+  color: #59655d;
   font-size: 10px;
   line-height: 1.5;
 }
 
 .impact-note {
   margin: 9px 0 3px;
-  color: #89928b;
+  color: #59655d;
   font-size: 9px;
   line-height: 1.5;
 }
@@ -812,7 +831,7 @@ a:focus-visible {
 
 .draft-footnote {
   margin: 0;
-  color: #89928b;
+  color: #59655d;
   font-size: 10px;
   line-height: 1.6;
 }
@@ -827,7 +846,7 @@ a:focus-visible {
   justify-content: space-between;
   margin-top: 72px;
   padding: 18px 0 24px;
-  color: #929b94;
+  color: #59655d;
   border-top: 1px solid rgba(32, 43, 42, 0.09);
   font-size: 9px;
 }
@@ -851,7 +870,6 @@ a:focus-visible {
   .results-heading { align-items: flex-start; }
   .results-grid { grid-template-columns: 1fr; }
   .contradiction-quotes { grid-template-columns: 1fr; }
-  .draft-column { grid-row: 1; }
   .draft-field textarea { min-height: 120px; }
   .page-footer { margin-top: 48px; }
 }
