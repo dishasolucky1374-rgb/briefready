@@ -65,18 +65,50 @@ type Rule = {
   unblocks: string[];
 };
 
+type Feature = {
+  label: string;
+  weight: number;
+  pattern: RegExp;
+  replyPattern?: RegExp;
+};
+
 const ADMIN_ACTION_OBJECTS =
   /\b(?:manage|view|edit|update|approve|track|export|delete)\s+(?:the\s+)?(?:orders?|products?|users?|customers?|pages?|posts?|bookings?|donations?|payments?)(?:\s*(?:,|and|&)\s*(?:the\s+)?(?:orders?|products?|users?|customers?|pages?|posts?|bookings?|donations?|payments?)){0,8}\b/i;
 
-const FEATURES = [
-  { label: "Website / web app", weight: 3, pattern: /\b(?:website|web\s+app(?:lication)?)\b/i },
-  { label: "Payments", weight: 3, pattern: /\b(?:payments?|payment processing|online payments?|checkout|pay online|upi)\b/i },
+const FEATURES: Feature[] = [
+  {
+    label: "Website / web app",
+    weight: 3,
+    pattern: /\b(?:website\s+bana\s+do|site\s+banwani\s+hai|website|web\s+app(?:lication)?)\b/i,
+    replyPattern: /\b(?:website\s+bana\s+do|site\s+banwani\s+hai)\b/i,
+  },
+  {
+    label: "Payments",
+    weight: 3,
+    pattern: /\b(?:payment\s+lagana|payment\s+bhi\s+chahiye|payments?|payment processing|online payments?|checkout|pay online|upi)\b/i,
+    replyPattern: /\b(?:payment\s+lagana|payment\s+bhi\s+chahiye)\b/i,
+  },
   { label: "Admin dashboard", weight: 3, pattern: /\b(?:admin(?:istrator)? dashboard|admin panel|dashboard)\b/i },
-  { label: "Login", weight: 2, pattern: /\b(?:login|log\s*in|sign\s*in|authentication)\b/i },
-  { label: "Blog", weight: 1, pattern: /\bblog\b/i },
-  { label: "Online shop", weight: 3, pattern: /\b(?:online shop|online store|e-?commerce)\b/i },
+  {
+    label: "Login",
+    weight: 2,
+    pattern: /\b(?:login\s+chahiye|login|log\s*in|sign\s*in|authentication)\b/i,
+    replyPattern: /\blogin\s+chahiye\b/i,
+  },
+  { label: "Blog", weight: 1, pattern: /\b(?:blog\s+chahiye|blog)\b/i, replyPattern: /\bblog\s+chahiye\b/i },
+  {
+    label: "Online shop",
+    weight: 3,
+    pattern: /\b(?:online shop|online store|e-?commerce|dukaan|shop)\b/i,
+    replyPattern: /\b(?:dukaan|shop)\b/i,
+  },
   { label: "Contact form", weight: 1, pattern: /\bcontact form\b/i },
-  { label: "Donations", weight: 2, pattern: /\b(?:donations?|donate|accept donations|give money)\b/i },
+  {
+    label: "Donations",
+    weight: 2,
+    pattern: /\b(?:donations?|donate|accept donations|give money)\b/i,
+    replyPattern: /\bdonations?\b/i,
+  },
   { label: "Mobile app", weight: 3, pattern: /\bmobile app(?:lication)?\b/i },
   { label: "Mobile-friendly layout", weight: 2, pattern: /\b(?:mobile[- ]friendly|mobile[- ]responsive|responsive (?:design|layout)|works on phones)\b/i },
   { label: "SEO", weight: 2, pattern: /\b(?:seo|search engine optimization)\b/i },
@@ -123,8 +155,8 @@ const DECISIONS: Rule[] = [
     id: "deadline",
     label: "Deadline",
     weight: 3,
-    stated: /\b(?:by|before|due(?:\s+date)?(?:\s+is)?|deadline(?:\s+is)?|launch(?:ing)?\s+on)\s+(?:\d{4}-\d{1,2}-\d{1,2}|\d{1,2}[/-]\d{1,2}(?:[/-]\d{2,4})?|\d{1,2}\s+(?:Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|Jun(?:e)?|Jul(?:y)?|Aug(?:ust)?|Sep(?:tember)?|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?)(?:\s+\d{4})?|(?:Mon(?:day)?|Tue(?:sday)?|Wed(?:nesday)?|Thu(?:rsday)?|Fri(?:day)?|Sat(?:urday)?|Sun(?:day)?)(?:\s+\d{1,2})?|(?:\d+|one|two|three|four|five|six|seven|eight|nine|ten)\s+(?:days?|weeks?|months?))\b/i,
-    vague: /\b(?:asap|soon|quickly|fast|as soon as possible|when possible)\b/i,
+    stated: /(?:\b(?:by|before|due(?:\s+date)?(?:\s+is)?|deadline(?:\s+is)?|launch(?:ing)?\s+on)\s+(?:\d{4}-\d{1,2}-\d{1,2}|\d{1,2}[/-]\d{1,2}(?:[/-]\d{2,4})?|\d{1,2}\s+(?:Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|Jun(?:e)?|Jul(?:y)?|Aug(?:ust)?|Sep(?:tember)?|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?)(?:\s+\d{4})?|(?:Mon(?:day)?|Tue(?:sday)?|Wed(?:nesday)?|Thu(?:rsday)?|Fri(?:day)?|Sat(?:urday)?|Sun(?:day)?)(?:\s+\d{1,2})?|(?:\d+|one|two|three|four|five|six|seven|eight|nine|ten)\s+(?:days?|weeks?|months?))\b|\b(?:\d{1,2}(?:st|nd|rd|th)?\s+(?:Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|Jun(?:e)?|Jul(?:y)?|Aug(?:ust)?|Sep(?:tember)?|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?)|(?:Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|Jun(?:e)?|Jul(?:y)?|Aug(?:ust)?|Sep(?:tember)?|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?)\s+\d{1,2}(?:st|nd|rd|th)?)\s+tak\b|\b\d+\s+(?:din|hafte|mahine)\s+(?:mein|me|tak)\b)/i,
+    vague: /\b(?:agle\s+hafte\s+tak|is\s+mahine\s+ke\s+end\s+tak|asap|soon|quickly|fast|as soon as possible|when possible|jaldi(?:\s+se)?|turant|kal\s+tak)\b/i,
     prompt: "What is the target delivery date?",
     unblocks: ["pages", "content-provider", "visual-style", "definition-of-done"],
   },
@@ -142,7 +174,7 @@ const DECISIONS: Rule[] = [
     label: "Visual style",
     weight: 1,
     stated: /\b(?:existing|brand)\s+(?:brand\s+)?(?:style|design|guidelines|identity)\b|\b(?:match|follow|use)\s+(?:the\s+)?[\w-]{2,24}\s+(?:website|brand|visual style)\b|\b(?:blue|red|green|black|white|purple|orange|yellow)\s+(?:and|&)\s+(?:blue|red|green|black|white|purple|orange|yellow)\b/i,
-    vague: /\b(?:modern|simple|clean|minimal|professional|good-looking|eye-catching|premium)\b|\bsomething like\b/i,
+    vague: /\b(?:simple\s+sa|modern\s+wala|achha|accha|badhiya|sundar|modern|simple|clean|minimal|professional|good-looking|eye-catching|premium)\b|\bsomething like\b/i,
     prompt: "What visual style, reference, or brand guidelines should be followed?",
     unblocks: ["pages"],
   },
@@ -244,9 +276,15 @@ function verifyQuote(quote: string, original: string): boolean {
 function isNegatedMention(text: string, quote: string, quoteStart?: number): boolean {
   const start = quoteStart ?? text.toLowerCase().indexOf(quote.toLowerCase());
   if (start < 0) return false;
-  return /\b(?:no|without|not|never|don['’]t\s+need|do\s+not\s+need)\b(?:[\s,]+[\p{L}\p{N}_'-]+){0,3}[\s,]*$/iu.test(
-    text.slice(Math.max(0, start - 80), start),
+  const precedingText = text.slice(Math.max(0, start - 80), start);
+  const followingText = text.slice(start + quote.length);
+  const negatedBefore = /\b(?:no|without|not|never|don['’]t\s+need|do\s+not\s+need|bina|nahi|nahin)\b(?:[\s,]+[\p{L}\p{N}_'-]+){0,3}[\s,]*$/iu.test(
+    precedingText,
   );
+  const negatedAfter = /^\s*(?:[\p{L}\p{N}_'-]+\s+){0,2}(?:nahi|nahin)(?:\s+chahiye)?\b/iu.test(
+    followingText,
+  );
+  return negatedBefore || negatedAfter;
 }
 
 function isSeveralMonthsAway(dateQuote: string): boolean {
@@ -547,6 +585,9 @@ function quoteIsNegated(text: string, quote: string): boolean {
 }
 
 export function analyzeWithReply(original: string, reply: string): Result {
+  if (typeof original !== "string") original = "";
+  if (typeof reply !== "string") reply = "";
+
   const initialResult = analyze(original);
   const activeDecisions = DECISIONS.filter((decision) =>
     initialResult.items.some((item) => item.label === decision.label),
@@ -590,6 +631,25 @@ export function analyzeWithReply(original: string, reply: string): Result {
       why: "The reply mentions this, but does not give a clear commitment.",
     };
   });
+  const replyFeatureItems = FEATURES.flatMap((feature) => {
+    if (
+      !feature.replyPattern
+      || initialResult.items.some((item) => item.label === feature.label)
+    ) {
+      return [];
+    }
+
+    const match = findQuoteMatch(reply, feature.replyPattern, (candidate) =>
+      !isNegatedMention(reply, candidate.quote, candidate.start),
+    );
+    if (!match || !verifyQuote(match.quote, reply)) return [];
+
+    return [{
+      ...createItem(feature.label, feature.weight, "confirmed", match.quote),
+      verified: true,
+      source: "reply" as const,
+    }];
+  });
 
   const detectedTogether = detectContradictions(`${original}\n${reply}`);
   const originalContradictions = detectContradictions(original);
@@ -604,6 +664,11 @@ export function analyzeWithReply(original: string, reply: string): Result {
       resolved: quoteIsNegated(reply, contradiction.a) || quoteIsNegated(reply, contradiction.b),
     }));
 
-  const result = buildResult(items, contradictions, activeDecisions, initialResult.risk.percent);
+  const result = buildResult(
+    [...items, ...replyFeatureItems],
+    contradictions,
+    activeDecisions,
+    initialResult.risk.percent,
+  );
   return result;
 }
