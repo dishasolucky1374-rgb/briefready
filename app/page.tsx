@@ -72,6 +72,9 @@ function statusLabel(status: Item["status"]) {
   return { icon: "○", word: "Missing" };
 }
 
+const SAMPLE_REPLY =
+  "We want Razorpay for payments. The admin should be able to manage orders and products. We need 5 pages. Please deliver by 20 January. We will provide the content and the logo.";
+
 export default function Home() {
   const [requestText, setRequestText] = useState("");
   const [original, setOriginal] = useState("");
@@ -253,6 +256,15 @@ export default function Home() {
         </p>
       </section>
 
+      <section className="how-it-works" aria-labelledby="whats-new-heading">
+        <h2 id="whats-new-heading">What&apos;s new</h2>
+        <ol>
+          <li><span>01</span><p><strong>Answer-back loop</strong> (paste the client&apos;s reply to close open questions)</p></li>
+          <li><span>02</span><p><strong>Hinglish support</strong> (works with mixed-language requests)</p></li>
+          <li><span>03</span><p><strong>Project-type detection</strong> (checks what matters for shops, apps and NGOs)</p></li>
+        </ol>
+      </section>
+
       <section className="how-it-works" aria-labelledby="how-it-works-heading">
         <h2 id="how-it-works-heading">How it works</h2>
         <ol>
@@ -284,6 +296,7 @@ export default function Home() {
             {samples.map((sample) => (
               <button
                 className="sample-button"
+                aria-label={`Try: ${sample.label}`}
                 key={sample.label}
                 onClick={() => setRequestText(sample.text)}
                 type="button"
@@ -525,6 +538,19 @@ export default function Home() {
                 value={replyText}
               />
               <div className="request-actions">
+                <button
+                  aria-controls="client-reply"
+                  className="sample-button"
+                  disabled={replyLoading}
+                  onClick={() => {
+                    setReplyText(SAMPLE_REPLY);
+                    setReplyError("");
+                    setReplyAnnouncement("");
+                  }}
+                  type="button"
+                >
+                  Try sample reply
+                </button>
                 <button className="analyse-button" disabled={replyLoading || !replyText.trim()} type="submit">
                   {replyLoading ? <><span className="spinner" /> Applying reply</> : "Apply reply"}
                 </button>

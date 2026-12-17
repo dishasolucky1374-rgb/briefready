@@ -6,7 +6,7 @@ export type Sample = {
 export const samples: Sample[] = [
   {
     label: "Very vague",
-    text: "We need a modern website quickly. Make it simple and easy for everyone.",
+    text: "Build a modern website quickly with a payment system and admin dashboard.",
   },
   {
     label: "Conflicting wishes",
@@ -15,5 +15,17 @@ export const samples: Sample[] = [
   {
     label: "Detailed",
     text: "We need a website with a contact form and a blog. Include 5 pages. The client will provide all content. Use our existing brand guidelines. Launch by 15 June 2027. Done when the contact form emails the team and the client approves the design.",
+  },
+  {
+    label: "Hinglish",
+    text: "bhai ek website bana do for my shop, jaldi chahiye, payment bhi lagana hai",
+  },
+  {
+    label: "Online shop",
+    text: "I need an online shop to sell my handmade soaps with a payment system.",
+  },
+  {
+    label: "NGO",
+    text: "We are an NGO and need a website to accept donations.",
   },
 ];
