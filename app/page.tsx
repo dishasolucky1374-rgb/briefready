@@ -315,6 +315,10 @@ export default function Home() {
               Edit request <span aria-hidden="true">↑</span>
             </button>
           </div>
+          <p className="project-type-note">
+            Detected project type: {result.projectType}
+            {result.projectTypeQuote ? <> (because &apos;{result.projectTypeQuote}&apos;)</> : null}
+          </p>
 
           <div className="results-grid">
             <section className="analysis-column">

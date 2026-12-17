@@ -1,5 +1,7 @@
 export type Status = "confirmed" | "unclear" | "missing";
 export type ImpactLevel = "High" | "Medium" | "Low";
+export type ProjectType = "online shop" | "mobile app" | "NGO or donation site" | "website" | "unknown";
+type ProjectTypeDetection = { type: ProjectType; quote?: string };
 
 export type Contradiction = {
   a: string;
@@ -32,6 +34,8 @@ export type RiskRow = {
 export type Result = {
   items: Item[];
   contradictions: Contradiction[];
+  projectType: ProjectType;
+  projectTypeQuote?: string;
   previousRiskPercent?: number;
   verification: { verified: number; total: number };
   risk: {
@@ -71,6 +75,18 @@ type Feature = {
   pattern: RegExp;
   replyPattern?: RegExp;
 };
+
+type ProjectTypeIndicator = {
+  type: ProjectType;
+  pattern: RegExp;
+};
+
+const PROJECT_TYPE_INDICATORS: ProjectTypeIndicator[] = [
+  { type: "online shop", pattern: /\b(?:shop|stores?|products?|cart|dukaan)\b/i },
+  { type: "mobile app", pattern: /\b(?:app|android|ios)\b/i },
+  { type: "NGO or donation site", pattern: /\b(?:ngo|charity|donations?)\b/i },
+  { type: "website", pattern: /\bwebsite\b/i },
+];
 
 const ADMIN_ACTION_OBJECTS =
   /\b(?:manage|view|edit|update|approve|track|export|delete)\s+(?:the\s+)?(?:orders?|products?|users?|customers?|pages?|posts?|bookings?|donations?|payments?)(?:\s*(?:,|and|&)\s*(?:the\s+)?(?:orders?|products?|users?|customers?|pages?|posts?|bookings?|donations?|payments?)){0,8}\b/i;
@@ -189,6 +205,123 @@ const DECISIONS: Rule[] = [
   },
 ];
 
+const PROJECT_TYPE_DECISIONS: Partial<Record<ProjectType, Rule[]>> = {
+  "online shop": [
+    {
+      id: "product-count",
+      label: "Number of products",
+      weight: 2,
+      stated: /\b(?:\d+|one|two|three|four|five|six|seven|eight|nine|ten)\s+(?:products?|items?)\b/i,
+      vague: /\b(?:a few|several|some|many|multiple|lots of|a lot of)\s+products?\b/i,
+      prompt: "How many products will the shop carry?",
+      unblocks: ["delivery-options", "order-management"],
+    },
+    {
+      id: "delivery-options",
+      label: "Delivery options",
+      weight: 2,
+      stated: /\b(?:delivery|shipping)\s+(?:options?\s+)?(?:to|within|across|via|through|by)\s+[\w-]+(?:\s+[\w-]+){0,2}\b|\b(?:deliver|ship)\s+(?:only\s+)?(?:to|within|across)\s+[\w-]+(?:\s+[\w-]+){0,2}\b|\b(?:local|store|curbside)\s+pickup\b|\bfree delivery\b/i,
+      vague: /\b(?:delivery|shipping)\s+(?:options?|details?|method)\s+(?:are\s+)?(?:tbd|to be decided|not sure|later|etc)\b|\b(?:delivery|shipping)\s+(?:tbd|to be decided|not sure|later)\b/i,
+      prompt: "Where and how should orders be delivered?",
+      unblocks: ["returns-refunds", "order-management"],
+    },
+    {
+      id: "returns-refunds",
+      label: "Returns and refunds",
+      weight: 2,
+      stated: /\bno\s+(?:returns?|refunds?)\b|\b(?:returns?|refunds?)\s+(?:are\s+)?(?:accepted|allowed|available|within\s+\d+\s+days?|issued\s+within\s+\d+\s+days?)\b|\b\d+\s*[- ]day\s+return policy\b/i,
+      vague: /\b(?:returns?|refunds?)\b.{0,24}\b(?:tbd|to be decided|not sure|later|etc)\b|\b(?:basic|standard|usual)\s+(?:return|refund) policy\b/i,
+      prompt: "What return and refund policy should the shop follow?",
+      unblocks: ["order-management"],
+    },
+    {
+      id: "order-management",
+      label: "Order management",
+      weight: 2,
+      stated: /\b(?:manage|view|track|update|edit|cancel|process|fulfil|fulfill|export)\s+(?:the\s+)?orders?\b|\border management\b/i,
+      vague: /\b(?:basic|simple|standard|usual)\s+order management\b|\border (?:management|handling)\s+(?:tbd|later|etc)\b/i,
+      prompt: "What should staff be able to do with orders?",
+      unblocks: ["definition-of-done"],
+    },
+  ],
+  "mobile app": [
+    {
+      id: "app-platforms",
+      label: "App platforms",
+      weight: 3,
+      stated: /\b(?:(?:both\s+)?Android\s+(?:and|&)\s+iOS|(?:both\s+)?iOS\s+(?:and|&)\s+Android|Android|iOS)\b/i,
+      vague: /\b(?:all|major|both)\s+platforms?\b|\b(?:Android|iOS)\s+or\s+(?:Android|iOS)\b|\bplatforms?\s+(?:tbd|to be decided|not sure)\b/i,
+      prompt: "Should the app support Android, iOS, or both?",
+      unblocks: ["login-method", "app-publisher", "data-source"],
+    },
+    {
+      id: "login-method",
+      label: "Login method",
+      weight: 2,
+      stated: /\b(?:login|sign[- ]in)\s+(?:method\s+(?:is\s+)?)?(?:using|with|via)\s+(?:email(?:\s+and\s+password)?|phone|otp|Google|Apple|Facebook)\b|\b(?:email\s+and\s+password|Google|Apple|phone|otp)\s+(?:login|sign[- ]in)\b/i,
+      vague: /\b(?:login|sign[- ]in)\s+(?:method|type)\s+(?:tbd|to be decided|not sure|later)\b|\b(?:basic|standard|usual)\s+login\b/i,
+      prompt: "How should users sign in to the app?",
+      unblocks: ["data-source"],
+    },
+    {
+      id: "app-publisher",
+      label: "Who publishes to app stores",
+      weight: 2,
+      stated: /\b(?:the\s+)?(?:client|we|our team|developer|agency|you)\s+(?:will\s+)?(?:publish|submit|release)\b/i,
+      vague: /\b(?:app store|Google Play|publishing)\b.{0,24}\b(?:tbd|to be decided|not sure|later)\b/i,
+      prompt: "Who will publish and maintain the app store listings?",
+      unblocks: ["app-platforms"],
+    },
+    {
+      id: "data-source",
+      label: "Data source",
+      weight: 3,
+      stated: /\b(?:existing|current|client(?:'s)?|our)\s+(?:database|API|backend|CRM|spreadsheet|Google Sheets|Firebase|Supabase)\b|\b(?:database|API|backend|CRM|spreadsheet)\s+(?:already exists|is in place)\b/i,
+      vague: /\b(?:data source|database|backend|API)\b.{0,24}\b(?:tbd|to be decided|not sure|later|unknown)\b/i,
+      prompt: "What system or source should the app get its data from?",
+      unblocks: ["login-method"],
+    },
+  ],
+  "NGO or donation site": [
+    {
+      id: "donation-method",
+      label: "Donation method or provider",
+      weight: 3,
+      stated: /\b(?:Stripe|PayPal|Razorpay|Paytm|UPI|bank transfer|cash|cheque|check|donation form)\b/i,
+      vague: /\b(?:donation|payment)\s+(?:method|provider)\s+(?:tbd|to be decided|not sure|usual|default|later)\b/i,
+      prompt: "Which method or provider should the site use for donations?",
+      unblocks: ["donation-frequency", "donor-receipts"],
+    },
+    {
+      id: "donation-frequency",
+      label: "One-time or recurring donations",
+      weight: 2,
+      stated: /\b(?:one[- ]time\s+or\s+recurring|recurring\s+or\s+one[- ]time|one[- ]time|recurring|monthly|weekly|quarterly|annual(?:ly)?)\s+donations?\b|\bdonations?\s+(?:are\s+)?(?:one[- ]time|recurring|monthly|weekly|quarterly|annual(?:ly)?)\b/i,
+      vague: /\b(?:donations?\s+frequency|donation\s+schedule)\b.{0,24}\b(?:tbd|to be decided|not sure|later)\b|\b(?:regular|usual)\s+donations?\b/i,
+      prompt: "Will donations be one-time, recurring, or both?",
+      unblocks: ["donation-method", "donor-receipts"],
+    },
+    {
+      id: "donor-receipts",
+      label: "Donor receipts",
+      weight: 2,
+      stated: /\b(?:send|email|issue|provide|generate)\s+(?:email\s+)?(?:donation\s+)?receipts?\b|\b(?:email|tax|donor)\s+receipts?\b|\bdonors?\s+(?:will\s+)?receive\s+(?:email\s+)?receipts?\b/i,
+      vague: /\b(?:donor|donation)\s+receipts?\b.{0,24}\b(?:tbd|to be decided|not sure|later|etc)\b/i,
+      prompt: "Should donors receive receipts, and how should they be delivered?",
+      unblocks: ["donation-method"],
+    },
+    {
+      id: "ngo-content-writer",
+      label: "Who writes the content",
+      weight: 2,
+      stated: /\b(?:we|i|you|the client|client|our team|agency)\s+(?:will\s+)?(?:write|writes|create|creates)\s+(?:(?:all|the)\s+)?(?:content|copy|text)\b|\b(?:content|copy|text)\s+(?:will be\s+)?written by\s+(?:the\s+)?(?:client|us|you|our team|agency)\b/i,
+      vague: /\b(?:content|copy|text)\b.{0,24}\b(?:tbd|to be decided|not sure|later|coming soon)\b/i,
+      prompt: "Who will write the donation site's content?",
+      unblocks: ["donation-frequency", "donor-receipts"],
+    },
+  ],
+};
+
 const STATUS_SCORE: Record<Status, number> = {
   confirmed: 0,
   unclear: UNCLEAR_SCORE_WITH_CONTRADICTIONS,
@@ -203,6 +336,18 @@ const IMPACT_REASONS: Record<string, string> = {
   "Who provides content": "Affects the content timeline.",
   "Visual style": "Affects the design direction.",
   "Definition of done": "Defines acceptance criteria.",
+  "Number of products": "Affects catalogue size and product setup.",
+  "Delivery options": "Affects shipping rules, regions and checkout.",
+  "Returns and refunds": "Affects customer policies and payment handling.",
+  "Order management": "Affects the admin workflow and order lifecycle.",
+  "App platforms": "Affects platform scope and device testing.",
+  "Login method": "Affects account security and authentication flow.",
+  "Who publishes to app stores": "Affects release ownership and store submissions.",
+  "Data source": "Affects integrations and the app's data model.",
+  "Donation method or provider": "Affects donation checkout and payment handling.",
+  "One-time or recurring donations": "Affects payment schedules and donor management.",
+  "Donor receipts": "Affects receipt delivery and donor records.",
+  "Who writes the content": "Affects the content timeline and campaign messaging.",
   Payments: "Affects checkout, refunds and currencies.",
   "Admin dashboard": "Affects data access and user roles.",
   Login: "Affects account access and user roles.",
@@ -230,6 +375,18 @@ const QUESTION_UNLOCKS: Record<string, string[]> = {
   "content-provider": ["content timeline"],
   "visual-style": ["design direction"],
   "definition-of-done": ["acceptance criteria"],
+  "product-count": ["catalogue size", "product setup"],
+  "delivery-options": ["shipping rules", "regions", "checkout"],
+  "returns-refunds": ["return policy", "payment handling"],
+  "order-management": ["admin workflow", "order lifecycle"],
+  "app-platforms": ["platform scope", "device testing"],
+  "login-method": ["account security", "authentication flow"],
+  "app-publisher": ["release ownership", "store submissions"],
+  "data-source": ["integrations", "data model"],
+  "donation-method": ["donation checkout", "payment handling"],
+  "donation-frequency": ["payment schedules", "donor management"],
+  "donor-receipts": ["receipt delivery", "donor records"],
+  "ngo-content-writer": ["content timeline", "campaign messaging"],
 };
 
 function findQuote(text: string, pattern: RegExp): string | undefined {
@@ -271,6 +428,26 @@ function verifyQuote(quote: string, original: string): boolean {
   if (original.includes(quote)) return true;
   const normalize = (value: string) => value.replace(/\s+/g, " ").trim().toLowerCase();
   return normalize(original).includes(normalize(quote));
+}
+
+export function detectProjectType(text: string): ProjectTypeDetection {
+  if (typeof text !== "string") return { type: "unknown" };
+
+  for (const indicator of PROJECT_TYPE_INDICATORS) {
+    const match = findQuoteMatch(text, indicator.pattern, (candidate) =>
+      !isNegatedMention(text, candidate.quote, candidate.start)
+      && !(
+        indicator.type === "online shop"
+        && /^stores?$/i.test(candidate.quote)
+        && /\bapp\s+$/i.test(text.slice(Math.max(0, candidate.start - 10), candidate.start))
+      ),
+    );
+    if (match && verifyQuote(match.quote, text)) {
+      return { type: indicator.type, quote: match.quote };
+    }
+  }
+
+  return { type: "unknown" };
 }
 
 function isNegatedMention(text: string, quote: string, quoteStart?: number): boolean {
@@ -421,8 +598,13 @@ function createItem(
   return { label, weight, status, ...(quote ? { quote } : {}), ...(why ? { why } : {}) };
 }
 
+function decisionsForProjectType(projectType: ProjectType): Rule[] {
+  return [...DECISIONS, ...(PROJECT_TYPE_DECISIONS[projectType] ?? [])];
+}
+
 export function analyze(text: string): Result {
   if (typeof text !== "string") text = "";
+  const projectType = detectProjectType(text);
   const featureItems: Item[] = [];
   const featureLabels = new Set<string>();
 
@@ -436,7 +618,8 @@ export function analyze(text: string): Result {
     }
   }
 
-  const activeDecisions = DECISIONS.filter((decision) => !decision.active || decision.active(featureLabels));
+  const activeDecisions = decisionsForProjectType(projectType.type)
+    .filter((decision) => !decision.active || decision.active(featureLabels));
   const decisionItems = activeDecisions.map((decision) => {
     const statedQuote = findDecisionStatement(text, decision)?.quote;
     if (statedQuote) {
@@ -487,7 +670,7 @@ export function analyze(text: string): Result {
     };
   });
 
-  return buildResult(items, detectContradictions(text), activeDecisions);
+  return buildResult(items, detectContradictions(text), activeDecisions, undefined, projectType);
 }
 
 function buildResult(
@@ -495,6 +678,7 @@ function buildResult(
   contradictions: Contradiction[],
   activeDecisions: Rule[],
   previousRiskPercent?: number,
+  projectType: ProjectTypeDetection = { type: "unknown" },
 ): Result {
   const quotedItems = items.filter((item) => item.quote);
   const weightTotal = items.reduce((sum, item) => sum + item.weight, 0);
@@ -560,6 +744,8 @@ function buildResult(
   return {
     items,
     contradictions,
+    projectType: projectType.type,
+    ...(projectType.quote ? { projectTypeQuote: projectType.quote } : {}),
     ...(previousRiskPercent === undefined ? {} : { previousRiskPercent }),
     verification: {
       verified: quotedItems.filter((item) => item.verified === true).length,
@@ -589,9 +775,12 @@ export function analyzeWithReply(original: string, reply: string): Result {
   if (typeof reply !== "string") reply = "";
 
   const initialResult = analyze(original);
-  const activeDecisions = DECISIONS.filter((decision) =>
-    initialResult.items.some((item) => item.label === decision.label),
-  );
+  const projectType: ProjectTypeDetection = {
+    type: initialResult.projectType,
+    ...(initialResult.projectTypeQuote ? { quote: initialResult.projectTypeQuote } : {}),
+  };
+  const activeDecisions = decisionsForProjectType(projectType.type)
+    .filter((decision) => initialResult.items.some((item) => item.label === decision.label));
   const items = initialResult.items.map((item) => {
     if (item.status === "confirmed") return item;
 
@@ -669,6 +858,7 @@ export function analyzeWithReply(original: string, reply: string): Result {
     contradictions,
     activeDecisions,
     initialResult.risk.percent,
+    projectType,
   );
   return result;
 }
