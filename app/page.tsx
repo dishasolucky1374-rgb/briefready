@@ -8,7 +8,7 @@ import {
   type Item,
   type Result,
 } from "@/lib/analyze";
-import { samples } from "@/lib/samples";
+import { samples, vagueSample } from "@/lib/samples";
 
 function highlightedText(
   text: string,
@@ -94,6 +94,8 @@ export default function Home() {
   const [error, setError] = useState("");
   const sourcePanelRef = useRef<HTMLElement | null>(null);
   const activeQuoteRef = useRef<HTMLElement | null>(null);
+  const resultsRef = useRef<HTMLElement | null>(null);
+  const shouldScrollToResultsRef = useRef(false);
 
   function updateDrafts(nextResult: Result) {
     setBrief(nextResult.brief);
@@ -104,6 +106,7 @@ export default function Home() {
   }
 
   function startNewRequest() {
+    shouldScrollToResultsRef.current = false;
     setRequestText("");
     setOriginal("");
     setResult(null);
@@ -140,15 +143,21 @@ export default function Home() {
     }
   }, [activeItemId, activeQuote]);
 
-  async function analyse(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
+  useEffect(() => {
+    if (result && shouldScrollToResultsRef.current) {
+      shouldScrollToResultsRef.current = false;
+      resultsRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+    }
+  }, [result]);
+
+  async function analyseText(text: string, scrollToResults = false) {
     setError("");
     setLoading(true);
     try {
       const response = await fetch("/api/analyze", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ text: requestText }),
+        body: JSON.stringify({ text }),
       });
       const data: { error?: string } & Partial<Result> = await response.json();
       if (!response.ok) {
@@ -160,9 +169,10 @@ export default function Home() {
         return;
       }
       const nextResult = data as Result;
+      shouldScrollToResultsRef.current = scrollToResults;
       setResult(nextResult);
       setBaseResult(nextResult);
-      setOriginal(requestText);
+      setOriginal(text);
       setReplyText("");
       setAppliedReply("");
       setReplyError("");
@@ -175,6 +185,16 @@ export default function Home() {
     } finally {
       setLoading(false);
     }
+  }
+
+  async function analyse(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    await analyseText(requestText);
+  }
+
+  async function seeInAction() {
+    setRequestText(vagueSample.text);
+    await analyseText(vagueSample.text, true);
   }
 
   async function applyReply(event: FormEvent<HTMLFormElement>) {
@@ -250,10 +270,18 @@ export default function Home() {
 
       <section className="intro">
         <p className="eyebrow"><span className="eyebrow-line" /> FROM VAGUE TO READY</p>
-        <h1>Good projects start<br />with a <span>clear brief.</span></h1>
+        <h1>Vague requests.<br />Clear <span>briefs.</span></h1>
         <p className="intro-copy">
-          Paste a client request. Get a grounded first draft, spot what&apos;s missing, and know what to ask next.
+          Paste a client request to find confirmed details, open questions and next steps.
         </p>
+        <button
+          className="analyse-button hero-cta"
+          disabled={loading || replyLoading}
+          onClick={seeInAction}
+          type="button"
+        >
+          See it in action
+        </button>
       </section>
 
       <section className="how-it-works" aria-labelledby="whats-new-heading">
@@ -267,11 +295,25 @@ export default function Home() {
 
       <section className="how-it-works" aria-labelledby="how-it-works-heading">
         <h2 id="how-it-works-heading">How it works</h2>
-        <ol>
-          <li><span>01</span><strong>Paste</strong><p>Add the client request.</p></li>
-          <li><span>02</span><strong>Review</strong><p>Check scope and gaps.</p></li>
-          <li><span>03</span><strong>Edit and copy</strong><p>Refine your working draft.</p></li>
+        <ol className="process-steps">
+          <li><span>01</span><p><strong>Paste a request</strong>: Add the client request.</p></li>
+          <li><span>02</span><p><strong>Review what is confirmed, unclear and missing</strong>: Check the scope and gaps.</p></li>
+          <li><span>03</span><p><strong>Edit and copy</strong>: Refine your working draft.</p></li>
         </ol>
+        <div className="example-preview" aria-label="Static before and after example">
+          <article className="example-card">
+            <p className="panel-kicker">BEFORE</p>
+            <p className="example-quote">&ldquo;{vagueSample.text}&rdquo;</p>
+          </article>
+          <article className="example-card">
+            <p className="panel-kicker">AFTER / PREVIEW</p>
+            <ul className="example-status-list">
+              <li><span className="status-badge confirmed"><span aria-hidden="true">✓</span> Confirmed</span> Website, payments, admin dashboard</li>
+              <li><span className="status-badge unclear"><span aria-hidden="true">?</span> Unclear</span> Deadline, visual style</li>
+              <li><span className="status-badge missing"><span aria-hidden="true">○</span> Missing</span> Payment provider, page count, dashboard actions</li>
+            </ul>
+          </article>
+        </div>
       </section>
 
       <form className="request-card" onSubmit={analyse}>
@@ -318,7 +360,7 @@ export default function Home() {
       </form>
 
       {result && (
-        <section className="results" id="results" tabIndex={-1} aria-label="Analysis results" aria-live="polite">
+        <section className="results" id="results" ref={resultsRef} tabIndex={-1} aria-label="Analysis results" aria-live="polite">
           <div className="results-heading">
             <div>
               <p className="eyebrow"><span className="eyebrow-line" /> YOUR FIRST DRAFT</p>
@@ -537,7 +579,7 @@ export default function Home() {
                 placeholder="Paste the client's answer to your questions..."
                 value={replyText}
               />
-              <div className="request-actions">
+              <div className="request-actions reply-actions">
                 <button
                   aria-controls="client-reply"
                   className="sample-button"

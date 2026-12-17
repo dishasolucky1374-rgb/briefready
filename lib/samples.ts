@@ -3,11 +3,13 @@ export type Sample = {
   text: string;
 };
 
+export const vagueSample: Sample = {
+  label: "Very vague",
+  text: "Build a modern website quickly with a payment system and admin dashboard.",
+};
+
 export const samples: Sample[] = [
-  {
-    label: "Very vague",
-    text: "Build a modern website quickly with a payment system and admin dashboard.",
-  },
+  vagueSample,
   {
     label: "Conflicting wishes",
     text: "Build a minimal one-page website with a detailed blog, multiple landing pages, and a full online shop. Keep it very simple but include every feature.",
