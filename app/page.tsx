@@ -2,6 +2,7 @@
 
 import { FormEvent, RefObject, useEffect, useRef, useState } from "react";
 import {
+  isValidReply,
   UNCLEAR_SCORE_WITH_CONTRADICTIONS,
   UNCLEAR_SCORE_WITHOUT_CONTRADICTIONS,
   type Item,
@@ -177,6 +178,10 @@ export default function Home() {
     event.preventDefault();
     setReplyError("");
     setReplyAnnouncement("");
+    if (!isValidReply(replyText)) {
+      setReplyError("Please paste the client's reply first.");
+      return;
+    }
     setReplyLoading(true);
     try {
       const response = await fetch("/api/analyze", {
@@ -195,6 +200,10 @@ export default function Home() {
         return;
       }
       const nextResult = data as Result;
+      if (!nextResult.items.some((item) => item.source === "reply")) {
+        setReplyAnnouncement("This reply did not answer any open question.");
+        return;
+      }
       setResult(nextResult);
       setAppliedReply(replyText);
       setActiveItemId(null);
@@ -520,7 +529,7 @@ export default function Home() {
                 </button>
               </div>
               {replyError && <p className="error-message" role="alert" aria-live="assertive">{replyError}</p>}
-              <p className="sr-only" role="status" aria-live="polite">{replyAnnouncement}</p>
+              {replyAnnouncement && <p role="status" aria-live="polite">{replyAnnouncement}</p>}
             </form>
           </section>
         </section>

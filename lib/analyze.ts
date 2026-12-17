@@ -49,6 +49,10 @@ export type Result = {
 export const UNCLEAR_SCORE_WITHOUT_CONTRADICTIONS = 0.5;
 export const UNCLEAR_SCORE_WITH_CONTRADICTIONS = 0.5;
 
+export function isValidReply(reply: string): boolean {
+  return reply.trim().length >= 5;
+}
+
 type Rule = {
   id: string;
   label: string;

@@ -1,4 +1,4 @@
-import { analyze, analyzeWithReply } from "@/lib/analyze";
+import { analyze, analyzeWithReply, isValidReply } from "@/lib/analyze";
 
 const RATE_LIMIT = 20;
 const RATE_LIMIT_WINDOW_MS = 60_000;
@@ -71,6 +71,9 @@ export async function POST(request: Request) {
   if (replyBody) {
     if (typeof replyBody.reply !== "string") {
       return Response.json({ error: "Your reply must be sent as text." }, { status: 400 });
+    }
+    if (!isValidReply(replyBody.reply)) {
+      return Response.json({ error: "Please paste the client's reply first." }, { status: 400 });
     }
     if (replyBody.reply.length > 5000) {
       return Response.json({ error: "Your reply is too long. Keep it under 5,000 characters." }, { status: 413 });
