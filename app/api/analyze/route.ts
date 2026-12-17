@@ -1,4 +1,4 @@
-import { analyze } from "@/lib/analyze";
+import { analyze, analyzeWithReply } from "@/lib/analyze";
 
 const RATE_LIMIT = 20;
 const RATE_LIMIT_WINDOW_MS = 60_000;
@@ -36,6 +36,10 @@ function methodNotAllowed() {
   );
 }
 
+function hasReplyField(value: object): value is Record<"reply", unknown> {
+  return "reply" in value;
+}
+
 export async function POST(request: Request) {
   if (isRateLimited(request)) {
     return Response.json(
@@ -61,6 +65,17 @@ export async function POST(request: Request) {
   }
   if (text.length > 5000) {
     return Response.json({ error: "Your request is too long. Keep it under 5,000 characters." }, { status: 413 });
+  }
+
+  const replyBody = hasReplyField(body) ? body : undefined;
+  if (replyBody) {
+    if (typeof replyBody.reply !== "string") {
+      return Response.json({ error: "Your reply must be sent as text." }, { status: 400 });
+    }
+    if (replyBody.reply.length > 5000) {
+      return Response.json({ error: "Your reply is too long. Keep it under 5,000 characters." }, { status: 413 });
+    }
+    return Response.json(analyzeWithReply(text, replyBody.reply));
   }
 
   return Response.json(analyze(text));

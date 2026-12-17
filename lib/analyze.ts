@@ -5,6 +5,7 @@ export type Contradiction = {
   a: string;
   b: string;
   reason: string;
+  resolved?: boolean;
 };
 
 export type Item = {
@@ -14,6 +15,7 @@ export type Item = {
   why?: string;
   weight: number;
   verified?: boolean;
+  source?: "reply";
   impact?: ImpactLevel;
   impactWeight?: 1 | 2 | 3;
   impactReason?: string;
@@ -30,6 +32,7 @@ export type RiskRow = {
 export type Result = {
   items: Item[];
   contradictions: Contradiction[];
+  previousRiskPercent?: number;
   verification: { verified: number; total: number };
   risk: {
     percent: number;
@@ -43,16 +46,23 @@ export type Result = {
   questions: { text: string; unlocks: string }[];
 };
 
+export const UNCLEAR_SCORE_WITHOUT_CONTRADICTIONS = 0.5;
+export const UNCLEAR_SCORE_WITH_CONTRADICTIONS = 0.5;
+
 type Rule = {
   id: string;
   label: string;
   weight: number;
   stated: RegExp;
+  preferredStated?: RegExp;
   vague?: RegExp;
   active?: (features: Set<string>) => boolean;
   prompt: string;
   unblocks: string[];
 };
+
+const ADMIN_ACTION_OBJECTS =
+  /\b(?:manage|view|edit|update|approve|track|export|delete)\s+(?:the\s+)?(?:orders?|products?|users?|customers?|pages?|posts?|bookings?|donations?|payments?)(?:\s*(?:,|and|&)\s*(?:the\s+)?(?:orders?|products?|users?|customers?|pages?|posts?|bookings?|donations?|payments?)){0,8}\b/i;
 
 const FEATURES = [
   { label: "Website / web app", weight: 3, pattern: /\b(?:website|web\s+app(?:lication)?)\b/i },
@@ -90,6 +100,7 @@ const DECISIONS: Rule[] = [
     label: "Admin dashboard features",
     weight: 2,
     stated: /\b(?:admin dashboard|admin panel|dashboard)\b.{0,100}\b(?:manage|view|edit|update|approve|track|export|delete)\b|\b(?:manage|view|edit|update|approve|track|export|delete)\b.{0,100}\b(?:admin dashboard|admin panel|dashboard)\b/i,
+    preferredStated: ADMIN_ACTION_OBJECTS,
     vague: /\b(?:basic|simple|standard|usual)\s+(?:admin\s+)?dashboard\b|\b(?:dashboard|admin panel)\s*(?:and )?etc\b/i,
     active: (features) => features.has("Admin dashboard"),
     prompt: "Which records or actions should the admin dashboard include?",
@@ -144,7 +155,7 @@ const DECISIONS: Rule[] = [
 
 const STATUS_SCORE: Record<Status, number> = {
   confirmed: 0,
-  unclear: 0.5,
+  unclear: UNCLEAR_SCORE_WITH_CONTRADICTIONS,
   missing: 1,
 };
 
@@ -207,6 +218,17 @@ function findQuoteMatch(
     if (match[0].length === 0) globalPattern.lastIndex += 1;
   }
   return undefined;
+}
+
+function findDecisionStatement(
+  text: string,
+  decision: Rule,
+  accept: (match: QuoteMatch) => boolean = () => true,
+): QuoteMatch | undefined {
+  const preferredMatch = decision.preferredStated
+    ? findQuoteMatch(text, decision.preferredStated, accept)
+    : undefined;
+  return preferredMatch ?? findQuoteMatch(text, decision.stated, accept);
 }
 
 function verifyQuote(quote: string, original: string): boolean {
@@ -374,7 +396,7 @@ export function analyze(text: string): Result {
 
   const activeDecisions = DECISIONS.filter((decision) => !decision.active || decision.active(featureLabels));
   const decisionItems = activeDecisions.map((decision) => {
-    const statedQuote = findQuote(text, decision.stated);
+    const statedQuote = findDecisionStatement(text, decision)?.quote;
     if (statedQuote) {
       return createItem(decision.label, decision.weight, "confirmed", statedQuote);
     }
@@ -423,10 +445,21 @@ export function analyze(text: string): Result {
     };
   });
 
-  const contradictions = detectContradictions(text);
+  return buildResult(items, detectContradictions(text), activeDecisions);
+}
+
+function buildResult(
+  items: Item[],
+  contradictions: Contradiction[],
+  activeDecisions: Rule[],
+  previousRiskPercent?: number,
+): Result {
   const quotedItems = items.filter((item) => item.quote);
   const weightTotal = items.reduce((sum, item) => sum + item.weight, 0);
-  const unclearScore = contradictions.length ? STATUS_SCORE.unclear : 0.25;
+  const activeContradictions = contradictions.filter((contradiction) => !contradiction.resolved);
+  const unclearScore = activeContradictions.length
+    ? UNCLEAR_SCORE_WITH_CONTRADICTIONS
+    : UNCLEAR_SCORE_WITHOUT_CONTRADICTIONS;
   const riskRows = items.map((item) => ({
     label: item.label,
     status: item.status,
@@ -437,7 +470,7 @@ export function analyze(text: string): Result {
   const basePercent = weightTotal
     ? Math.round((riskRows.reduce((sum, row) => sum + row.contribution, 0) / weightTotal) * 100)
     : 0;
-  const contradictionPenalty = contradictions.length * 5;
+  const contradictionPenalty = activeContradictions.length * 5;
   const riskPercent = Math.min(100, basePercent + contradictionPenalty);
   const band = riskPercent < 25 ? "Low" : riskPercent <= 60 ? "Medium" : "High";
 
@@ -450,7 +483,7 @@ export function analyze(text: string): Result {
   const brief = [
     "Project brief",
     "",
-    "Confirmed from the request",
+    previousRiskPercent === undefined ? "Confirmed from the request" : "Confirmed from the request or reply",
     ...(verifiedConfirmed.length
       ? verifiedConfirmed.map((item) => `- ${item.label}: "${item.quote}"`)
       : ["- No verified scope yet."]),
@@ -485,6 +518,7 @@ export function analyze(text: string): Result {
   return {
     items,
     contradictions,
+    ...(previousRiskPercent === undefined ? {} : { previousRiskPercent }),
     verification: {
       verified: quotedItems.filter((item) => item.verified === true).length,
       total: quotedItems.length,
@@ -494,4 +528,78 @@ export function analyze(text: string): Result {
     checklist,
     questions,
   };
+}
+
+function quoteIsNegated(text: string, quote: string): boolean {
+  const pattern = new RegExp(quote.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "gi");
+  let match: RegExpExecArray | null;
+  let found = false;
+  while ((match = pattern.exec(text)) !== null) {
+    found = true;
+    if (!isNegatedMention(text, match[0], match.index)) return false;
+    if (match[0].length === 0) pattern.lastIndex += 1;
+  }
+  return found;
+}
+
+export function analyzeWithReply(original: string, reply: string): Result {
+  const initialResult = analyze(original);
+  const activeDecisions = DECISIONS.filter((decision) =>
+    initialResult.items.some((item) => item.label === decision.label),
+  );
+  const items = initialResult.items.map((item) => {
+    if (item.status === "confirmed") return item;
+
+    const decision = activeDecisions.find((candidate) => candidate.label === item.label);
+    if (!decision) return item;
+
+    const statedMatch = findDecisionStatement(reply, decision, (match) =>
+      !isNegatedMention(reply, match.quote, match.start),
+    );
+    if (statedMatch && verifyQuote(statedMatch.quote, reply)) {
+      const confirmedItem = { ...item };
+      delete confirmedItem.impact;
+      delete confirmedItem.impactWeight;
+      delete confirmedItem.impactReason;
+      return {
+        ...confirmedItem,
+        status: "confirmed" as const,
+        quote: statedMatch.quote,
+        verified: true,
+        source: "reply" as const,
+      };
+    }
+
+    const negatedStatedMatch = findDecisionStatement(reply, decision);
+    const vagueQuote = decision.vague ? findQuote(reply, decision.vague) : undefined;
+    const quote = negatedStatedMatch && isNegatedMention(reply, negatedStatedMatch.quote, negatedStatedMatch.start)
+      ? negatedStatedMatch.quote
+      : vagueQuote;
+    if (!quote || !verifyQuote(quote, reply)) return item;
+
+    return {
+      ...item,
+      status: "unclear" as const,
+      quote,
+      verified: true,
+      source: "reply" as const,
+      why: "The reply mentions this, but does not give a clear commitment.",
+    };
+  });
+
+  const detectedTogether = detectContradictions(`${original}\n${reply}`);
+  const originalContradictions = detectContradictions(original);
+  const contradictions = [...originalContradictions, ...detectedTogether]
+    .filter((contradiction, index, entries) =>
+      entries.findIndex((entry) =>
+        entry.a === contradiction.a && entry.b === contradiction.b && entry.reason === contradiction.reason,
+      ) === index,
+    )
+    .map((contradiction) => ({
+      ...contradiction,
+      resolved: quoteIsNegated(reply, contradiction.a) || quoteIsNegated(reply, contradiction.b),
+    }));
+
+  const result = buildResult(items, contradictions, activeDecisions, initialResult.risk.percent);
+  return result;
 }

@@ -1,7 +1,12 @@
 "use client";
 
 import { FormEvent, RefObject, useEffect, useRef, useState } from "react";
-import type { Item, Result } from "@/lib/analyze";
+import {
+  UNCLEAR_SCORE_WITH_CONTRADICTIONS,
+  UNCLEAR_SCORE_WITHOUT_CONTRADICTIONS,
+  type Item,
+  type Result,
+} from "@/lib/analyze";
 import { samples } from "@/lib/samples";
 
 function highlightedText(
@@ -70,6 +75,12 @@ export default function Home() {
   const [requestText, setRequestText] = useState("");
   const [original, setOriginal] = useState("");
   const [result, setResult] = useState<Result | null>(null);
+  const [baseResult, setBaseResult] = useState<Result | null>(null);
+  const [replyText, setReplyText] = useState("");
+  const [appliedReply, setAppliedReply] = useState("");
+  const [replyLoading, setReplyLoading] = useState(false);
+  const [replyError, setReplyError] = useState("");
+  const [replyAnnouncement, setReplyAnnouncement] = useState("");
   const [activeItemId, setActiveItemId] = useState<string | null>(null);
   const [activeQuote, setActiveQuote] = useState<string | null>(null);
   const [brief, setBrief] = useState("");
@@ -80,10 +91,24 @@ export default function Home() {
   const sourcePanelRef = useRef<HTMLElement | null>(null);
   const activeQuoteRef = useRef<HTMLElement | null>(null);
 
+  function updateDrafts(nextResult: Result) {
+    setBrief(nextResult.brief);
+    setChecklist(nextResult.checklist.join("\n"));
+    setQuestions(nextResult.questions.map((question) =>
+      `- ${question.text}${question.unlocks ? `\n  Unlocks: ${question.unlocks}` : ""}`,
+    ).join("\n\n"));
+  }
+
   function startNewRequest() {
     setRequestText("");
     setOriginal("");
     setResult(null);
+    setBaseResult(null);
+    setReplyText("");
+    setAppliedReply("");
+    setReplyLoading(false);
+    setReplyError("");
+    setReplyAnnouncement("");
     setActiveItemId(null);
     setActiveQuote(null);
     setBrief("");
@@ -132,20 +157,73 @@ export default function Home() {
       }
       const nextResult = data as Result;
       setResult(nextResult);
+      setBaseResult(nextResult);
       setOriginal(requestText);
+      setReplyText("");
+      setAppliedReply("");
+      setReplyError("");
+      setReplyAnnouncement("");
       setActiveItemId(null);
       setActiveQuote(null);
-      setBrief(nextResult.brief);
-      setChecklist(nextResult.checklist.join("\n"));
-      setQuestions(nextResult.questions.map((question) =>
-        `- ${question.text}${question.unlocks ? `\n  Unlocks: ${question.unlocks}` : ""}`,
-      ).join("\n\n"));
+      updateDrafts(nextResult);
     } catch {
       setError("We couldn't reach the analyser. Check your connection and try again.");
     } finally {
       setLoading(false);
     }
   }
+
+  async function applyReply(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setReplyError("");
+    setReplyAnnouncement("");
+    setReplyLoading(true);
+    try {
+      const response = await fetch("/api/analyze", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ text: original, reply: replyText }),
+      });
+      const data: { error?: string } & Partial<Result> = await response.json();
+      if (!response.ok) {
+        setReplyError(data.error ?? "We couldn't apply that reply. Please try again.");
+        return;
+      }
+      if (!data.items || !data.risk || !data.verification || !data.brief || !data.checklist || !data.questions
+        || typeof data.previousRiskPercent !== "number") {
+        setReplyError("The response was incomplete. Please try again.");
+        return;
+      }
+      const nextResult = data as Result;
+      setResult(nextResult);
+      setAppliedReply(replyText);
+      setActiveItemId(null);
+      setActiveQuote(null);
+      updateDrafts(nextResult);
+      setReplyAnnouncement(
+        `Reply applied. ${nextResult.questions.length} questions remain open. Risk changed from ${nextResult.previousRiskPercent}% to ${nextResult.risk.percent}%.`,
+      );
+    } catch {
+      setReplyError("We couldn't reach the analyser. Check your connection and try again.");
+    } finally {
+      setReplyLoading(false);
+    }
+  }
+
+  function removeReply() {
+    if (!baseResult) return;
+    setResult(baseResult);
+    setReplyText("");
+    setAppliedReply("");
+    setReplyError("");
+    setReplyAnnouncement("Reply removed. The original analysis has been restored.");
+    setActiveItemId(null);
+    setActiveQuote(null);
+    updateDrafts(baseResult);
+  }
+
+  const activeItem = result?.items.find((item, index) => `${item.label}-${index}` === activeItemId);
+  const displayedSource = activeItem?.source === "reply" ? appliedReply : original;
 
   return (
     <main className="page-shell">
@@ -206,7 +284,7 @@ export default function Home() {
             ))}
           </div>
           <div className="request-actions">
-            <button className="start-button" disabled={loading} onClick={startNewRequest} type="button">
+            <button className="start-button" disabled={loading || replyLoading} onClick={startNewRequest} type="button">
               Start a new request
             </button>
             <button className="analyse-button" disabled={loading || requestText.trim().length < 5} type="submit">
@@ -235,11 +313,11 @@ export default function Home() {
                 <div className="panel-heading">
                   <div>
                     <p className="panel-kicker">01 / SOURCE</p>
-                    <h3>What we heard</h3>
+                    <h3>{activeItem?.source === "reply" ? "What the client replied" : "What we heard"}</h3>
                   </div>
-                  <span className="small-tag">Quoted from request</span>
+                  <span className="small-tag">{activeItem?.source === "reply" ? "Quoted from reply" : "Quoted from request"}</span>
                 </div>
-                <p className="source-text">{highlightedText(original, activeQuote, activeQuoteRef)}</p>
+                <p className="source-text">{highlightedText(displayedSource, activeQuote, activeQuoteRef)}</p>
                 <div className="verification-row">
                   <div className="verification-label"><span aria-hidden="true">⌁</span> Quotes verified</div>
                   <strong>{result.verification.verified} <span>of {result.verification.total}</span></strong>
@@ -259,7 +337,11 @@ export default function Home() {
                       <p className="panel-kicker">POSSIBLE CONTRADICTIONS</p>
                       <h3>Worth a second look</h3>
                     </div>
-                    <span className="item-count">{result.contradictions.length} found</span>
+                    <span className="item-count">
+                      {result.previousRiskPercent === undefined
+                        ? `${result.contradictions.length} found`
+                        : `${result.contradictions.filter((contradiction) => !contradiction.resolved).length} active · ${result.contradictions.filter((contradiction) => contradiction.resolved).length} resolved`}
+                    </span>
                   </div>
                   <ul className="contradiction-list">
                     {result.contradictions.map((contradiction, index) => (
@@ -268,6 +350,7 @@ export default function Home() {
                           <blockquote><span>QUOTE A</span>{contradiction.a}</blockquote>
                           <blockquote><span>QUOTE B</span>{contradiction.b}</blockquote>
                         </div>
+                        {contradiction.resolved && <p className="verified-note">Resolved by reply</p>}
                         <p>{contradiction.reason}</p>
                       </li>
                     ))}
@@ -287,12 +370,19 @@ export default function Home() {
                   </span>
                 </div>
                 <div className="risk-score"><strong>{result.risk.percent}</strong><span>%</span></div>
+                {result.previousRiskPercent !== undefined && (
+                  <p className="risk-caption" aria-label={`Risk changed from ${result.previousRiskPercent} percent to ${result.risk.percent} percent`}>
+                    {result.previousRiskPercent}% &rarr; {result.risk.percent}%
+                  </p>
+                )}
                 <p className="risk-caption">of the project scope needs clarification</p>
                 <details className="formula-details">
                   <summary>How is this calculated?</summary>
-                  <p>Weighted average: confirmed items score 0, unclear items 0.5, and missing items 1. Each score is multiplied by its weight, divided by total weight, then converted to a percentage.</p>
                   <p>
-                    Base risk {result.risk.basePercent}% + contradiction penalty {result.risk.contradictionPenalty} points = {result.risk.percent}% (capped at 100). Each possible contradiction adds 5 points.
+                    Weighted average: confirmed items score 0, unclear items score {UNCLEAR_SCORE_WITHOUT_CONTRADICTIONS} when there are no unresolved contradictions or {UNCLEAR_SCORE_WITH_CONTRADICTIONS} when at least one remains, and missing items score 1. Each score is multiplied by its weight, divided by total weight, then converted to a percentage.
+                  </p>
+                  <p>
+                    Base risk {result.risk.basePercent}% + contradiction penalty {result.risk.contradictionPenalty} points = {result.risk.percent}% (capped at 100). Each unresolved contradiction adds 5 points.
                   </p>
                   <ul>
                     {result.risk.rows.map((row) => (
@@ -320,9 +410,9 @@ export default function Home() {
                     return (
                       <li className="item-row" key={itemId}>
                         <button
-                          aria-label={`${item.label}: ${status.word}. Select to show its source in the request.`}
                           aria-pressed={activeItemId === itemId}
                           className={`item-select-button${activeItemId === itemId ? " selected" : ""}`}
+                          aria-label={`${item.label}: ${status.word}${item.source === "reply" ? ", from reply" : ""}. Select to show its source.`}
                           onClick={() => {
                             if (activeItemId === itemId) {
                               setActiveItemId(null);
@@ -339,9 +429,10 @@ export default function Home() {
                             <span className={`status-badge ${item.status}`}>
                               <span aria-hidden="true">{status.icon}</span> {status.word}
                             </span>
+                            {item.source === "reply" && <span className="small-tag">From reply</span>}
                           </span>
                           {item.quote && <span className="item-quote">&ldquo;{item.quote}&rdquo;</span>}
-                          {item.why && <span className="item-why">{item.why}</span>}
+                          {item.status === "unclear" && item.why && <span className="item-why">{item.why}</span>}
                           {item.status === "missing" && <span className="item-why">To be confirmed with the client.</span>}
                           {item.status === "confirmed" && item.verified && <span className="item-why verified-note">✓ Exact quote verified</span>}
                           {item.status !== "confirmed" && (
@@ -400,6 +491,38 @@ export default function Home() {
               <p className="draft-footnote"><span aria-hidden="true">✳</span> Your drafts stay in this browser session. Nothing is saved or sent to an external service.</p>
             </section>
           </div>
+          <section className="panel items-panel" aria-labelledby="reply-heading">
+            <div className="panel-heading">
+              <div>
+                <p className="panel-kicker">04 / ANSWER-BACK LOOP</p>
+                <h3 id="reply-heading">Client&apos;s reply</h3>
+              </div>
+              {result.previousRiskPercent !== undefined && (
+                <span className="item-count">{result.questions.length} questions still open</span>
+              )}
+            </div>
+            <form onSubmit={applyReply}>
+              <label htmlFor="client-reply" className="field-label">CLIENT&apos;S REPLY</label>
+              <textarea
+                id="client-reply"
+                className="request-input"
+                maxLength={5000}
+                onChange={(event) => setReplyText(event.target.value)}
+                placeholder="Paste the client's answer to your questions..."
+                value={replyText}
+              />
+              <div className="request-actions">
+                <button className="analyse-button" disabled={replyLoading || !replyText.trim()} type="submit">
+                  {replyLoading ? <><span className="spinner" /> Applying reply</> : "Apply reply"}
+                </button>
+                <button className="text-button" disabled={replyLoading || !appliedReply} onClick={removeReply} type="button">
+                  Remove reply
+                </button>
+              </div>
+              {replyError && <p className="error-message" role="alert" aria-live="assertive">{replyError}</p>}
+              <p className="sr-only" role="status" aria-live="polite">{replyAnnouncement}</p>
+            </form>
+          </section>
         </section>
       )}
       <footer className="page-footer"><span>BRIEFREADY</span><span>Clear scope. Better starts.</span></footer>
