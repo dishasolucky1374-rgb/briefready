@@ -1131,3 +1131,63 @@ body {
   .start-button { padding: 0 10px; font-size: 13px; }
   .results-heading h2 { font-size: 30px; }
 }
+
+.intro {
+  position: relative;
+}
+
+.hero-illustration {
+  position: absolute;
+  top: 17px;
+  right: -150px;
+  width: 200px;
+  height: auto;
+  filter: drop-shadow(0 8px 12px rgba(37, 47, 42, 0.08));
+  pointer-events: none;
+}
+
+.results {
+  padding-top: 32px;
+}
+
+.results-heading {
+  margin-bottom: 14px;
+}
+
+.results-heading .eyebrow {
+  font-size: 10px;
+  letter-spacing: 1.2px;
+}
+
+.results-heading h2 {
+  margin: 3px 0 0;
+  font-size: clamp(17px, 2.2vw, 22px);
+  line-height: 1.2;
+  letter-spacing: -0.3px;
+  white-space: nowrap;
+}
+
+.edit-request-button {
+  min-height: 42px;
+  padding: 8px 12px;
+  color: var(--green-dark);
+  background: #ffffff;
+  border: 1px solid var(--green);
+  border-radius: 7px;
+  font-size: 15px;
+  transition: background 140ms ease;
+}
+
+.edit-request-button:hover {
+  background: var(--soft-green);
+}
+
+.project-type-note {
+  margin: -4px 0 14px;
+}
+
+@media (max-width: 900px) {
+  .hero-illustration {
+    display: none;
+  }
+}

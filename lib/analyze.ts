@@ -91,6 +91,21 @@ const PROJECT_TYPE_INDICATORS: ProjectTypeIndicator[] = [
 const ADMIN_ACTION_OBJECTS =
   /\b(?:manage|view|edit|update|approve|track|export|delete)\s+(?:the\s+)?(?:orders?|products?|users?|customers?|pages?|posts?|bookings?|donations?|payments?)(?:\s*(?:,|and|&)\s*(?:the\s+)?(?:orders?|products?|users?|customers?|pages?|posts?|bookings?|donations?|payments?)){0,8}\b/i;
 
+const DEADLINE_MONTH =
+  "(?:Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|Jun(?:e)?|Jul(?:y)?|Aug(?:ust)?|Sep(?:tember)?|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?)";
+const DEADLINE_DAY_MONTH =
+  `(?:\\d{1,2}(?:st|nd|rd|th)?\\s+${DEADLINE_MONTH}(?:,?\\s+\\d{4})?|${DEADLINE_MONTH}\\s+\\d{1,2}(?:st|nd|rd|th)?(?:,?\\s+\\d{4})?)`;
+const DEADLINE_DATE =
+  `(?:\\d{4}-\\d{1,2}-\\d{1,2}|\\d{1,2}[/-]\\d{1,2}(?:[/-]\\d{2,4})?|${DEADLINE_DAY_MONTH})`;
+const DEADLINE_DURATION =
+  String.raw`(?:\d+|one|two|three|four|five|six|seven|eight|nine|ten)\s+(?:days?|weeks?|months?)`;
+const DEADLINE_WEEKDAY =
+  String.raw`(?:Mon(?:day)?|Tue(?:sday)?|Wed(?:nesday)?|Thu(?:rsday)?|Fri(?:day)?|Sat(?:urday)?|Sun(?:day)?)(?:\s+\d{1,2})?`;
+const DEADLINE_STATED_PATTERN = new RegExp(
+  String.raw`(?:\b(?:latest\s+by|no\s+later\s+than|need(?:ed)?\s+(?:it\s+)?by|by|before|till|until|on|due(?:\s+date)?(?:\s+is)?|deadline(?:\s+is)?|launch(?:ing)?\s+on|up\s+to)\s+(?:${DEADLINE_DATE}|${DEADLINE_WEEKDAY}|${DEADLINE_DURATION})\b|\b${DEADLINE_DAY_MONTH}\s+(?:tak|se\s+pehle)\b|\b${DEADLINE_DAY_MONTH}\b|\b\d+\s+(?:din|hafte|mahine)\s+(?:mein|me|tak)\b|\b(?:in|within)\s+${DEADLINE_DURATION}\b)`,
+  "i",
+);
+
 const FEATURES: Feature[] = [
   {
     label: "Website / web app",
@@ -171,8 +186,8 @@ const DECISIONS: Rule[] = [
     id: "deadline",
     label: "Deadline",
     weight: 3,
-    stated: /(?:\b(?:by|before|due(?:\s+date)?(?:\s+is)?|deadline(?:\s+is)?|launch(?:ing)?\s+on)\s+(?:\d{4}-\d{1,2}-\d{1,2}|\d{1,2}[/-]\d{1,2}(?:[/-]\d{2,4})?|\d{1,2}\s+(?:Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|Jun(?:e)?|Jul(?:y)?|Aug(?:ust)?|Sep(?:tember)?|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?)(?:\s+\d{4})?|(?:Mon(?:day)?|Tue(?:sday)?|Wed(?:nesday)?|Thu(?:rsday)?|Fri(?:day)?|Sat(?:urday)?|Sun(?:day)?)(?:\s+\d{1,2})?|(?:\d+|one|two|three|four|five|six|seven|eight|nine|ten)\s+(?:days?|weeks?|months?))\b|\b(?:\d{1,2}(?:st|nd|rd|th)?\s+(?:Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|Jun(?:e)?|Jul(?:y)?|Aug(?:ust)?|Sep(?:tember)?|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?)|(?:Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|Jun(?:e)?|Jul(?:y)?|Aug(?:ust)?|Sep(?:tember)?|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?)\s+\d{1,2}(?:st|nd|rd|th)?)\s+tak\b|\b\d+\s+(?:din|hafte|mahine)\s+(?:mein|me|tak)\b)/i,
-    vague: /\b(?:agle\s+hafte\s+tak|is\s+mahine\s+ke\s+end\s+tak|asap|soon|quickly|fast|as soon as possible|when possible|jaldi(?:\s+se)?|turant|kal\s+tak)\b/i,
+    stated: DEADLINE_STATED_PATTERN,
+    vague: /\b(?:end\s+of\s+(?:the\s+)?month|next\s+week|agle\s+hafte\s+tak|is\s+mahine\s+ke\s+end\s+tak|asap|soon|quickly|fast|urgent|as soon as possible|when possible|jaldi(?:\s+se)?|turant|kal\s+tak)\b|\b(?:latest\s+by|no\s+later\s+than|need(?:ed)?\s+(?:it\s+)?by|by|before|till|until|up\s+to|due(?:\s+date)?(?:\s+is)?|deadline(?:\s+is)?|launch(?:ing)?\s+on)\b|\b(?:deadline|due(?:\s+date)?|delivery|deliver|launch)\s+(?:is\s+)?on\b/i,
     prompt: "What is the target delivery date?",
     unblocks: ["pages", "content-provider", "visual-style", "definition-of-done"],
   },

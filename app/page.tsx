@@ -270,6 +270,20 @@ export default function Home() {
 
       <section className="intro">
         <p className="eyebrow"><span className="eyebrow-line" /> FROM VAGUE TO READY</p>
+        <svg className="hero-illustration" viewBox="0 0 240 180" aria-hidden="true" focusable="false">
+          <rect x="34" y="18" width="132" height="148" rx="13" fill="#ffffff" stroke="#dfe7df" strokeWidth="2" />
+          <path d="M136 19v27h29" fill="#edf4ed" stroke="#dfe7df" strokeWidth="2" strokeLinejoin="round" />
+          <rect x="53" y="53" width="58" height="7" rx="3.5" fill="#dce8df" />
+          <rect x="53" y="71" width="91" height="5" rx="2.5" fill="#e7ebe4" />
+          <rect x="53" y="84" width="79" height="5" rx="2.5" fill="#e7ebe4" />
+          <rect x="53" y="97" width="67" height="5" rx="2.5" fill="#e7ebe4" />
+          <circle cx="68" cy="127" r="11" fill="#e9f1eb" />
+          <path d="m63 127 4 4 7-8" fill="none" stroke="#2e6353" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" />
+          <rect x="88" y="124" width="54" height="5" rx="2.5" fill="#dce8df" />
+          <circle cx="185" cy="119" r="25" fill="#f7ece7" stroke="#ead1c5" strokeWidth="2" />
+          <path d="M181 112a5 5 0 1 1 8 4c-3 2-4 3-4 6" fill="none" stroke="#c96e51" strokeWidth="2.5" strokeLinecap="round" />
+          <circle cx="185" cy="128" r="1.5" fill="#c96e51" />
+        </svg>
         <h1>Vague requests.<br />Clear <span>briefs.</span></h1>
         <p className="intro-copy">
           Paste a client request to find confirmed details, open questions and next steps.
@@ -366,7 +380,7 @@ export default function Home() {
               <p className="eyebrow"><span className="eyebrow-line" /> YOUR FIRST DRAFT</p>
               <h2>Make the next conversation count.</h2>
             </div>
-            <button className="text-button" onClick={() => window.scrollTo({ top: 0, behavior: "smooth" })} type="button">
+            <button className="text-button edit-request-button" onClick={() => window.scrollTo({ top: 0, behavior: "smooth" })} type="button">
               Edit request <span aria-hidden="true">↑</span>
             </button>
           </div>
