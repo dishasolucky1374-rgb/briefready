@@ -92,10 +92,22 @@ export default function Home() {
   const [questions, setQuestions] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
+  const requestTextareaRef = useRef<HTMLTextAreaElement | null>(null);
   const sourcePanelRef = useRef<HTMLElement | null>(null);
   const activeQuoteRef = useRef<HTMLElement | null>(null);
   const resultsRef = useRef<HTMLElement | null>(null);
   const shouldScrollToResultsRef = useRef(false);
+
+  function editRequest() {
+    const textarea = requestTextareaRef.current;
+    if (!textarea) return;
+
+    const behavior = window.matchMedia("(prefers-reduced-motion: reduce)").matches
+      ? "instant"
+      : "smooth";
+    textarea.scrollIntoView({ behavior, block: "center" });
+    textarea.focus();
+  }
 
   function updateDrafts(nextResult: Result) {
     setBrief(nextResult.brief);
@@ -343,6 +355,7 @@ export default function Home() {
           onChange={(event) => setRequestText(event.target.value)}
           placeholder="Paste the message, email, or notes your client sent you..."
           required
+          ref={requestTextareaRef}
           value={requestText}
         />
         <p className="confidentiality-note">Please do not paste passwords or confidential client data.</p>
@@ -380,7 +393,7 @@ export default function Home() {
               <p className="eyebrow"><span className="eyebrow-line" /> YOUR FIRST DRAFT</p>
               <h2>Make the next conversation count.</h2>
             </div>
-            <button className="text-button edit-request-button" onClick={() => window.scrollTo({ top: 0, behavior: "smooth" })} type="button">
+            <button className="text-button edit-request-button" onClick={editRequest} type="button">
               Edit request <span aria-hidden="true">↑</span>
             </button>
           </div>

@@ -1,63 +1,106 @@
+## Live demo
+
+[Open BriefReady](https://briefready-h9e8.onrender.com)
+
+No login is needed. Open the link, click an example, or paste a client request.
+
+The free host can take up to a minute to wake up after being idle.
+
 # BriefReady
 
-BriefReady turns a rough client request into a grounded first-draft project brief. It highlights recognized scope, points out details to clarify, and suggests questions to ask before work begins.
+BriefReady turns a rough client request into a source-backed first-draft project brief. It highlights recognized requirements, points out contradictions and details to clarify, estimates scope risk, and suggests questions to ask before work begins. You can edit the generated brief, checklist, and questions, then use a client reply to update the analysis.
 
-## The problem
+## Prerequisites
 
-Client requests often leave important decisions open: what features are in scope, who supplies the content, when work is due, and what counts as complete. Starting without those answers can lead to misunderstandings, rework, and unrealistic expectations. BriefReady helps make those gaps visible before a project starts.
+- Git
+- Node.js 20 or newer (npm is included with Node.js)
 
-## Run locally
+No environment variables, database, or login are needed.
 
-Requirements: Node.js and npm.
+## Clone and run
 
 ```bash
+git clone https://github.com/dishasolucky1374-rgb/briefready.git
+cd briefready
 npm install
 npm run dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000). Paste a request (at least 5 characters and no more than 5,000), or try one of the sample requests. You can edit the generated draft, copy its sections, or download the brief as a Markdown file.
+Open [http://localhost:3000](http://localhost:3000).
 
-## Architecture
+Run the test suite (27 tests) and production build with:
 
-- **Interface — `app/page.tsx`:** A Next.js client page for entering a request and reviewing the analysis. It displays the source text and verified quotes, detected contradictions, scope risk, requirements, questions, and editable brief/checklist drafts.
-- **Analysis endpoint — `app/api/analyze/route.ts`:** Accepts `POST` requests with a JSON `text` field and calls the analyzer. It rejects malformed JSON, non-string text, and text outside the supported length. It returns a friendly `405` for unsupported methods and enforces a process-local rate limit.
-- **Rules engine — `lib/analyze.ts`:** Uses predefined regular-expression patterns and decision rules. Recognized feature mentions become requirements; predefined project decisions are marked confirmed, unclear, or missing depending on whether a specific or vague pattern is found.
-- **Quote verifier:** Checks that every extracted quote appears in the original request, allowing differences in capitalization and repeated whitespace. An item with an unverified quote is downgraded to missing. This makes the displayed evidence traceable to the submitted text; it does not prove that the rule interpreted the request correctly.
-- **Impact and question ordering:** Unresolved items receive a suggested impact level from their configured weight. Questions are prioritized by impact and by how many still-active decisions they are marked as unblocking; ties retain their rule order. This is a lightweight prioritization heuristic, not a general dependency planner.
-- **Contradiction rules:** The engine checks a limited set of patterns, including a one-page request alongside extra features, urgent timing alongside a distant duration/date, “simple” or “minimal” alongside several features, a low/no budget alongside certain costly features, and no-login alongside admin or user accounts. Each finding includes source phrases when the patterns match.
-- **Scope Risk:** Confirmed items score 0 and missing items score 1. Unclear items score 0.25 when no contradiction is detected, or 0.5 when at least one is detected. Each score is multiplied by its configured weight; the weighted average is rounded to a percentage, then 5 points per detected contradiction are added, capped at 100. Bands are Low below 25, Medium through 60, and High above 60.
-- **Brief generator:** Only items that are both confirmed and quote-verified are presented as confirmed scope. Other recognized items appear as items to confirm, rather than being presented as facts. Checklist entries follow the same distinction.
+```bash
+npm test
+npm run build
+```
 
-## Technology stack
+## Try it
 
-- Next.js App Router and Route Handlers
-- React and TypeScript
-- Tailwind CSS with project-specific CSS
-- Browser clipboard and Blob/object-URL APIs for copying and downloading drafts
+Paste a request such as:
 
-There is no database or LLM integration in the current implementation.
+```text
+Build a modern website quickly with a payment system and admin dashboard.
+```
 
-## Privacy and security
+Or try a mixed English-Hinglish request:
 
-- Requests are analyzed by the app's own API route using local rules; request text is not stored, and the route does not log the submitted text.
-- The API accepts between 5 and 5,000 characters, rejects non-string text and invalid JSON, and returns errors for unsupported methods.
-- The API limits each IP to 20 requests per minute using the first IP in `x-forwarded-for`, falling back to `"unknown"`. Entries older than the rolling one-minute window are removed. This in-memory limit is per server process, resets on restart, and is not shared between multiple server instances.
-- `next.config.ts` applies `X-Content-Type-Options`, `Referrer-Policy`, `X-Frame-Options`, and `Permissions-Policy` headers to routes.
-- Generated drafts are held in page state in the current browser session. They are not written to local storage or a database.
+```text
+bhai ek website bana do for my shop, jaldi chahiye, payment bhi lagana hai
+```
+
+After reviewing the questions, paste a client's reply into the answer-back section:
+
+```text
+We want Razorpay for payments. The admin should be able to manage orders and products. We need 5 pages. Please deliver by 20 January. We will provide the content and the logo.
+```
+
+Apply the reply to see which recognized decisions it clarifies and how the analysis changes. You can edit the generated draft in the page and download the brief as a Markdown file.
+
+## Round 3 improvements
+
+- **Answer-back loop:** Paste the client's reply to update recognized requirements and decisions. The page shows reply-backed quotes and recalculates the analysis.
+- **Hinglish and mixed-language support:** Rules recognize selected English and Hinglish phrases, including requests that mix the two.
+- **Project-type detection:** The analyzer detects online shops, mobile apps, NGO or donation sites, and websites, and uses the detected type to select relevant questions.
+
+## Architecture and data flow
+
+The browser page sends the request to the app's same-origin API endpoint. The endpoint validates the input and passes it to the rules engine; the engine returns a JSON result that the page displays.
+
+```text
+app/page.tsx -> /api/analyze -> rules engine -> JSON -> app/page.tsx
+```
+
+For the answer-back loop, the page also sends the original request and client's reply to `/api/analyze`; the rules engine returns an updated JSON result.
+
+The analysis uses predefined matching rules. It checks which requirements and decisions are supported by quoted text, detects a limited set of contradictions, estimates scope risk, and builds a brief, checklist, and clarification questions. This is a rule-based aid for reviewing a request, not a guarantee that every detail or interpretation will be correct.
+
+## Project structure
+
+- `app/page.tsx` — Request entry, results, editable drafts, reply flow, and Markdown download.
+- `app/api/analyze/route.ts` — Validates API input, applies the per-IP rate limit, and returns analysis JSON.
+- `lib/analyze.ts` — Rules engine for requirement matching, quote verification, project-type detection, contradictions, risk, and draft generation.
+- `lib/samples.ts` — Example requests shown in the page.
+- `tests/analyze.test.ts` — Tests for the analysis rules, reply flow, project types, and unusual input.
+
+## Security and privacy
+
+- Requests and replies are processed by the app's API and are not saved to a database or browser storage. Generated and edited drafts remain in page memory and are lost when the page is refreshed.
+- Request text and client replies are limited to 5,000 characters; requests must contain at least 5 non-whitespace characters.
+- The API rate limit is 20 requests per minute per IP. It is held in memory per server process, resets when the process restarts, and is not shared across multiple server instances.
+- The app sets `X-Content-Type-Options`, `Referrer-Policy`, `X-Frame-Options`, and `Permissions-Policy` security headers.
+- Do not paste passwords or confidential client data.
 
 ## Known limitations
 
-- Matching is English-only and based on predefined patterns. Unusual wording, context, negation, or synonyms may be missed or classified incorrectly.
-- Quote verification confirms that displayed evidence is present in the input; it cannot guarantee that the evidence supports the interpretation.
-- Contradiction checks, impact levels, dependency ordering, and risk scores are rule-based heuristics and are not exhaustive or a substitute for human review.
-- There is no AI/LLM-based extraction yet. The current analyzer does not understand requests beyond its implemented rules.
-- The rate limiter is process-local, so deployments with multiple instances do not have a single shared request limit. Its IP behavior also depends on the hosting proxy setting `x-forwarded-for` correctly.
+- Matching is rule-based and only covers predefined phrases and cases. Wording, context, negation, or synonyms outside those rules may be missed or classified incorrectly; review the output.
+- Language support is limited to English and Hinglish.
+- Requests, replies, and draft edits are not saved on refresh.
+- The downloadable brief is Markdown only.
+- The interface has not been screen-reader tested.
+- The free host can be slow on its first load.
+- The in-memory rate limit is per server process rather than shared across instances.
 
-## Changes from the Round 1 plan
+## Roadmap
 
-- The planned FastAPI and Pydantic backend was replaced by a Next.js App Router Route Handler at `/api/analyze`.
-- LLM-based extraction is planned for Round 3; it is not part of the current application.
-
-## AI assistance and disclosure
-
-GitHub Copilot and other AI tools helped write code for this project. The project was started from `create-next-app`.
+Potential future work includes expanding phrase and language coverage, adding persistent draft storage, offering additional export formats, and testing accessibility with screen readers. These improvements are not currently implemented.
